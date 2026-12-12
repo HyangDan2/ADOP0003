@@ -73,7 +73,7 @@ R1.0은 **네 영역이 동시에 개발을 시작할 수 있는 최소 계약**
 ## 5. 계약 검증 (완료 증빙)
 
 ```
-python3 -m pytest tests/contracts -q      → 127 passed, 1 skipped (Pickle ACK 파일은 협업 커밋에서 추가)
+python3 -m pytest tests/contracts -q      → 128 passed
 cd frontend && npm run test               → 7 passed
 cd frontend && npm run build              → tsc + vite build OK
 python3 scripts/contract_manifest.py --check
