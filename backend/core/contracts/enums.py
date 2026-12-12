@@ -62,15 +62,18 @@ class ModelLifecycleStatus(ContractEnum):
 
 
 class AlgorithmName(ContractEnum):
-    """Algorithms frozen for R1.0 (WO-0002 may implement them in any order)."""
+    """Algorithms frozen for R1.0 (WO-0002 may implement them in any order).
+
+    R1.0 model scope is the linear family of WO-0002 R02: ``ols`` (ordinary least
+    squares / multiple linear regression), ``ridge`` and ``lasso``. Tree-ensemble
+    algorithms are outside the R1.0 contract (``ADOP0003-PO-GATE-A-CLARIFY-001``).
+    """
 
     OLS = "ols"
     RIDGE = "ridge"
     LASSO = "lasso"
     ELASTIC_NET = "elastic_net"
     POLYNOMIAL = "polynomial"
-    RANDOM_FOREST = "random_forest"
-    GRADIENT_BOOSTING = "gradient_boosting"
 
 
 class PreprocessingEncoder(ContractEnum):

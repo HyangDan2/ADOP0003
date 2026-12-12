@@ -73,7 +73,7 @@ R1.0은 **네 영역이 동시에 개발을 시작할 수 있는 최소 계약**
 ## 5. 계약 검증 (완료 증빙)
 
 ```
-python3 -m pytest tests/contracts -q      → 128 passed
+python3 -m pytest tests/contracts -q      → 136 passed
 cd frontend && npm run test               → 7 passed
 cd frontend && npm run build              → tsc + vite build OK
 python3 scripts/contract_manifest.py --check
@@ -88,6 +88,7 @@ python3 scripts/contract_manifest.py --check
 | `test_openapi.py` | 3.1.0, 57 operation, 고유 operationId, ErrorResponse 422, 외부 URL·$ref 금지, spec 최신성 |
 | `test_fixtures.py` | 픽스처 엔티티 유효성, snapshot hash 재계산, PREDICTED 분리, 데이터 검증 clean |
 | `test_api_contract.py` | 에러 봉투, provenance API, dataset round-trip, 모델/적응 흐름 |
+| `test_model_scope.py` | R1.0 모델 범위 — 트리 앙상블 미포함(DTO/enum/OpenAPI/프론트 미러/API 422), `impurity` 422 |
 | `frontend/tests/contract.test.ts` | 프론트 enum ↔ OpenAPI enum 동등성, 외부 리소스 금지 |
 
 ## 6. 변경 절차 (break-glass 포함)
@@ -108,16 +109,19 @@ mock 동작에 맞추어 계약을 바꾸는 것.
 | 버전 | 날짜 | 내용 | 승인 |
 | --- | --- | --- | --- |
 | R1.0 | 2026-12-12 | 최초 동결 — Entity/DTO/Protocol/OpenAPI/Fixture | PO |
+| R1.0 | 2026-12-12 | Gate A 범위 교정 — `random_forest`·`gradient_boosting`을 R1.0 모델 범위에서 제외, 모델 기준을 WO-0002 R02(OLS/MLR, Ridge, Lasso)로 정렬 (`ADOP0003-PO-GATE-A-CLARIFY-001`) | Acting PO |
 
 ## 8. 알려진 mock 한계 (계약 아님)
 
 `backend/api/mock/`은 계약 검증용 참조 구현이며 제품 품질이 아닙니다.
 
-- 회귀는 표준화 최소제곱(다항 차수 지원)만 사용하고, `random_forest`/`gradient_boosting`은
-  이름만 동결되어 있습니다(WO-0002가 구현).
+- 회귀는 표준화 최소제곱(다항 차수 지원)만 사용합니다. R1.0 모델 범위는 OLS/다중선형회귀(`ols`),
+  Ridge, Lasso이며 트리 앙상블(`random_forest`/`gradient_boosting`)은 계약에 포함되지 않습니다
+  (`ADOP0003-PO-GATE-A-CLARIFY-001`).
 - 업데이트 작업은 동기 실행입니다(WO-0003는 워커 큐로 대체 가능).
 - 저장소는 메모리이며 재시작 시 픽스처로 초기화됩니다.
 - `sum_100_group` 검증은 ACTUAL 전체가 있는 경우에만 합을 판정합니다.
-- Feature importance의 `impurity`는 mock에서 422를 반환합니다.
+- Feature importance의 `impurity`는 트리 모델 전용 중요도이므로 R1.0(선형 모델)에서는 422를
+  반환합니다.
 
 이 한계들은 계약 위반이 아니며, WO-0001~0003의 실제 구현이 대체합니다.

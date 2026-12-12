@@ -2,15 +2,13 @@
   "components": {
     "schemas": {
       "AlgorithmName": {
-        "description": "Algorithms frozen for R1.0 (WO-0002 may implement them in any order).",
+        "description": "Algorithms frozen for R1.0 (WO-0002 may implement them in any order).\n\nR1.0 model scope is the linear family of WO-0002 R02: ``ols`` (ordinary least\nsquares / multiple linear regression), ``ridge`` and ``lasso``. Tree-ensemble\nalgorithms are outside the R1.0 contract (``ADOP0003-PO-GATE-A-CLARIFY-001``).",
         "enum": [
           "ols",
           "ridge",
           "lasso",
           "elastic_net",
-          "polynomial",
-          "random_forest",
-          "gradient_boosting"
+          "polynomial"
         ],
         "title": "AlgorithmName",
         "type": "string"

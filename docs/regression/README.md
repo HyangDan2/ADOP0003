@@ -31,7 +31,10 @@ Protocol: `RegressionEngineProtocol` (12 methods)
 2. `samples/mock_fixtures`에서 v1/v2를 재현할 수 있고, `evaluate_model`이 NaN 없이 동작.
 3. `serialize_model` → `deserialize_model` round-trip에서 예측값이 동일.
 4. out-of-domain(범위 밖/미지 level)과 constraint violation이 기록됨.
-5. 알고리즘 7종의 이름과 hyperparameter 계약 유지.
+5. 동결된 알고리즘 enum 5종(`ols`, `ridge`, `lasso`, `elastic_net`, `polynomial`)의 이름과
+   hyperparameter 계약 유지. R1.0 모델 기준은 본 WO R02의 OLS/다중선형회귀, Ridge, Lasso이며
+   트리 앙상블(`random_forest`/`gradient_boosting`)은 R1.0 계약에 없다
+   (`ADOP0003-PO-GATE-A-CLARIFY-001`).
 
 ## 참고
 

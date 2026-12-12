@@ -750,7 +750,9 @@ class MockRegressionEngine:
         if model.coefficients is None:
             raise ArtifactUnavailableError("model has no coefficients")
         if method is ImportanceMethod.IMPURITY:
-            raise ValidationError("impurity importance is not available for a least-squares model")
+            raise ValidationError(
+                "impurity importance requires a tree-based model and is not available in R1.0"
+            )
         totals: dict[str, float] = {}
         signs: dict[str, set[int]] = {}
         for entry in model.feature_schema:

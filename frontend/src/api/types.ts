@@ -53,8 +53,6 @@ export const AlgorithmName = {
   LASSO: 'lasso',
   ELASTIC_NET: 'elastic_net',
   POLYNOMIAL: 'polynomial',
-  RANDOM_FOREST: 'random_forest',
-  GRADIENT_BOOSTING: 'gradient_boosting',
 } as const;
 export type AlgorithmName = (typeof AlgorithmName)[keyof typeof AlgorithmName];
 
