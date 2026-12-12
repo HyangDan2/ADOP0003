@@ -1,0 +1,32 @@
+{
+  "description": "ADOP0003 shared mock fixtures — endpoint to fixture key map",
+  "base_url": "/api/v1",
+  "fixtures": {
+    "GET /meta": {
+      "contract_version": "R1.0"
+    },
+    "GET /projects": {
+      "items": "project"
+    },
+    "GET /projects/{project_id}": "project",
+    "GET /projects/{project_id}/detail": {
+      "project": "project",
+      "factors": "factors",
+      "responses": "responses"
+    },
+    "GET /projects/{project_id}/factors": "factors",
+    "GET /projects/{project_id}/responses": "responses",
+    "GET /projects/{project_id}/combinations": "combinations",
+    "GET /projects/{project_id}/measurements": "measurements",
+    "GET /projects/{project_id}/dataset/validate": "validation",
+    "GET /projects/{project_id}/snapshots": "snapshots",
+    "GET /projects/{project_id}/models": "models",
+    "GET /models/{model_version_id}": "models[0]",
+    "GET /models/{model_version_id}/coefficients": "models[0].coefficients",
+    "GET /models/{model_version_id}/feature-importance": "feature_importance",
+    "GET /predictions/{prediction_id}": "predictions[0]",
+    "GET /projects/{project_id}/update-jobs": "update_jobs",
+    "GET /update-jobs/{job_id}": "update_jobs[0]"
+  },
+  "readme": "README.md"
+}

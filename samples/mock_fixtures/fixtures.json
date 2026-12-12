@@ -1,0 +1,5006 @@
+{
+  "contract_version": "R1.0",
+  "generated_at": "2026-12-01T19:00:00Z",
+  "project": {
+    "project_id": "prj_00000000000000000001",
+    "name": "AMRE 합성 배합 데이터",
+    "description": "ADOP0003 공통 Synthetic Material Ratio Fixture. 수지/첨가제/경화 조건 5개 인자와 7개 응답(점도·밀착력·헤이즈·경화 전환율·유기/무기상·원가)으로 구성된 24개 배합.",
+    "is_archived": false,
+    "schema_version": "1.0.0",
+    "contract_version": "R1.0",
+    "created_at": "2026-12-01T09:00:00Z",
+    "updated_at": "2026-12-01T13:00:00Z"
+  },
+  "active_model_version_id": "mdl_00000000000000000001",
+  "factors": [
+    {
+      "factor_id": "fct_00000000000000000001",
+      "project_id": "prj_00000000000000000001",
+      "name": "resin_ratio",
+      "display_name": "수지 배합비",
+      "factor_type": "continuous",
+      "unit": "wt%",
+      "description": "주수지 A가 전체 수지에서 차지하는 비율",
+      "levels": [],
+      "range": {
+        "min": 30.0,
+        "max": 60.0,
+        "step": 5.0
+      },
+      "discrete_values": [
+        35.0,
+        40.0,
+        45.0,
+        50.0,
+        55.0,
+        60.0
+      ],
+      "order": 0,
+      "created_at": "2026-12-01T09:00:00Z",
+      "updated_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "factor_id": "fct_00000000000000000002",
+      "project_id": "prj_00000000000000000001",
+      "name": "additive_ratio",
+      "display_name": "첨가제 함량",
+      "factor_type": "continuous",
+      "unit": "phr",
+      "description": "수지 100부 대비 첨가제 비율",
+      "levels": [],
+      "range": {
+        "min": 0.5,
+        "max": 3.0,
+        "step": 0.25
+      },
+      "discrete_values": [
+        0.5,
+        1.0,
+        1.75,
+        2.5,
+        3.0
+      ],
+      "order": 1,
+      "created_at": "2026-12-01T09:00:00Z",
+      "updated_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "factor_id": "fct_00000000000000000003",
+      "project_id": "prj_00000000000000000001",
+      "name": "cure_temp",
+      "display_name": "경화 온도",
+      "factor_type": "continuous",
+      "unit": "°C",
+      "description": "UV 경화 후 열처리 온도",
+      "levels": [],
+      "range": {
+        "min": 90.0,
+        "max": 150.0,
+        "step": 5.0
+      },
+      "discrete_values": [
+        90.0,
+        110.0,
+        120.0,
+        130.0,
+        150.0
+      ],
+      "order": 2,
+      "created_at": "2026-12-01T09:00:00Z",
+      "updated_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "factor_id": "fct_00000000000000000004",
+      "project_id": "prj_00000000000000000001",
+      "name": "substrate",
+      "display_name": "기재",
+      "factor_type": "categorical",
+      "unit": null,
+      "description": "코팅이 도포되는 기재 종류",
+      "levels": [
+        {
+          "level_id": "lvl_00000000000000000001",
+          "factor_id": "fct_00000000000000000004",
+          "label": "PET",
+          "description": "",
+          "order": 0
+        },
+        {
+          "level_id": "lvl_00000000000000000002",
+          "factor_id": "fct_00000000000000000004",
+          "label": "PC",
+          "description": "",
+          "order": 1
+        },
+        {
+          "level_id": "lvl_00000000000000000003",
+          "factor_id": "fct_00000000000000000004",
+          "label": "GLASS",
+          "description": "",
+          "order": 2
+        }
+      ],
+      "range": null,
+      "discrete_values": [],
+      "order": 3,
+      "created_at": "2026-12-01T09:00:00Z",
+      "updated_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "factor_id": "fct_00000000000000000005",
+      "project_id": "prj_00000000000000000001",
+      "name": "additive_type",
+      "display_name": "첨가제 타입",
+      "factor_type": "categorical",
+      "unit": null,
+      "description": "첨가제 패키지 종류",
+      "levels": [
+        {
+          "level_id": "lvl_00000000000000000004",
+          "factor_id": "fct_00000000000000000005",
+          "label": "STD",
+          "description": "",
+          "order": 0
+        },
+        {
+          "level_id": "lvl_00000000000000000005",
+          "factor_id": "fct_00000000000000000005",
+          "label": "LOW_HALO",
+          "description": "",
+          "order": 1
+        },
+        {
+          "level_id": "lvl_00000000000000000006",
+          "factor_id": "fct_00000000000000000005",
+          "label": "HIGH_FLOW",
+          "description": "",
+          "order": 2
+        }
+      ],
+      "range": null,
+      "discrete_values": [],
+      "order": 4,
+      "created_at": "2026-12-01T09:00:00Z",
+      "updated_at": "2026-12-01T09:00:00Z"
+    }
+  ],
+  "responses": [
+    {
+      "response_id": "rsp_00000000000000000001",
+      "project_id": "prj_00000000000000000001",
+      "name": "viscosity",
+      "display_name": "점도",
+      "unit": "cP",
+      "constraint_type": "continuous",
+      "min_value": 0.0,
+      "max_value": null,
+      "group_id": null,
+      "target_value": null,
+      "description": "25 °C 회전 점도",
+      "order": 0,
+      "created_at": "2026-12-01T09:00:00Z",
+      "updated_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "response_id": "rsp_00000000000000000002",
+      "project_id": "prj_00000000000000000001",
+      "name": "adhesion",
+      "display_name": "밀착력",
+      "unit": "grade",
+      "constraint_type": "bounded",
+      "min_value": 0.0,
+      "max_value": 5.0,
+      "group_id": null,
+      "target_value": null,
+      "description": "크로스컷 등급 (5가 최고)",
+      "order": 1,
+      "created_at": "2026-12-01T09:00:00Z",
+      "updated_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "response_id": "rsp_00000000000000000003",
+      "project_id": "prj_00000000000000000001",
+      "name": "haze",
+      "display_name": "헤이즈",
+      "unit": "%",
+      "constraint_type": "percentage_0_100",
+      "min_value": 0.0,
+      "max_value": 100.0,
+      "group_id": null,
+      "target_value": null,
+      "description": "투과 헤이즈",
+      "order": 2,
+      "created_at": "2026-12-01T09:00:00Z",
+      "updated_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "response_id": "rsp_00000000000000000004",
+      "project_id": "prj_00000000000000000001",
+      "name": "cure_conversion",
+      "display_name": "경화 전환율",
+      "unit": "%",
+      "constraint_type": "percentage_0_100",
+      "min_value": 0.0,
+      "max_value": 100.0,
+      "group_id": null,
+      "target_value": null,
+      "description": "FTIR 기준 경화 전환율",
+      "order": 3,
+      "created_at": "2026-12-01T09:00:00Z",
+      "updated_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "response_id": "rsp_00000000000000000005",
+      "project_id": "prj_00000000000000000001",
+      "name": "organic_phase",
+      "display_name": "유기상 비율",
+      "unit": "%",
+      "constraint_type": "sum_100_group",
+      "min_value": 0.0,
+      "max_value": 100.0,
+      "group_id": "cured_composition",
+      "target_value": null,
+      "description": "경화 후 유기상 조성",
+      "order": 4,
+      "created_at": "2026-12-01T09:00:00Z",
+      "updated_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "response_id": "rsp_00000000000000000006",
+      "project_id": "prj_00000000000000000001",
+      "name": "inorganic_phase",
+      "display_name": "무기상 비율",
+      "unit": "%",
+      "constraint_type": "sum_100_group",
+      "min_value": 0.0,
+      "max_value": 100.0,
+      "group_id": "cured_composition",
+      "target_value": null,
+      "description": "경화 후 무기상 조성",
+      "order": 5,
+      "created_at": "2026-12-01T09:00:00Z",
+      "updated_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "response_id": "rsp_00000000000000000007",
+      "project_id": "prj_00000000000000000001",
+      "name": "cost_index",
+      "display_name": "원가 지수",
+      "unit": "KRW/kg",
+      "constraint_type": "continuous",
+      "min_value": 0.0,
+      "max_value": null,
+      "group_id": null,
+      "target_value": null,
+      "description": "배합 원가 지수",
+      "order": 6,
+      "created_at": "2026-12-01T09:00:00Z",
+      "updated_at": "2026-12-01T09:00:00Z"
+    }
+  ],
+  "combinations": [
+    {
+      "combination_id": "cmb_8583b466ac6ee4aade4c",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 35.0,
+        "fct_00000000000000000002": 0.5,
+        "fct_00000000000000000003": 90.0,
+        "fct_00000000000000000004": "lvl_00000000000000000001",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:00:00Z",
+      "updated_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "combination_id": "cmb_9fd8a74ad60d7bdb128f",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 40.0,
+        "fct_00000000000000000002": 0.5,
+        "fct_00000000000000000003": 120.0,
+        "fct_00000000000000000004": "lvl_00000000000000000002",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:01:00Z",
+      "updated_at": "2026-12-01T09:01:00Z"
+    },
+    {
+      "combination_id": "cmb_a3ca3a89dde460a1ad58",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 45.0,
+        "fct_00000000000000000002": 1.0,
+        "fct_00000000000000000003": 150.0,
+        "fct_00000000000000000004": "lvl_00000000000000000003",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:02:00Z",
+      "updated_at": "2026-12-01T09:02:00Z"
+    },
+    {
+      "combination_id": "cmb_aa15e261d4827a72e42a",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 50.0,
+        "fct_00000000000000000002": 1.0,
+        "fct_00000000000000000003": 110.0,
+        "fct_00000000000000000004": "lvl_00000000000000000001",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:03:00Z",
+      "updated_at": "2026-12-01T09:03:00Z"
+    },
+    {
+      "combination_id": "cmb_db4b4b934d2fba43d2e0",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 55.0,
+        "fct_00000000000000000002": 1.75,
+        "fct_00000000000000000003": 130.0,
+        "fct_00000000000000000004": "lvl_00000000000000000002",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:04:00Z",
+      "updated_at": "2026-12-01T09:04:00Z"
+    },
+    {
+      "combination_id": "cmb_ab5527749c8fc645d8c9",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 60.0,
+        "fct_00000000000000000002": 1.75,
+        "fct_00000000000000000003": 90.0,
+        "fct_00000000000000000004": "lvl_00000000000000000003",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:05:00Z",
+      "updated_at": "2026-12-01T09:05:00Z"
+    },
+    {
+      "combination_id": "cmb_c79ec4539e937bdd8026",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 35.0,
+        "fct_00000000000000000002": 2.5,
+        "fct_00000000000000000003": 120.0,
+        "fct_00000000000000000004": "lvl_00000000000000000001",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:06:00Z",
+      "updated_at": "2026-12-01T09:06:00Z"
+    },
+    {
+      "combination_id": "cmb_1c717410f98f928192c9",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 40.0,
+        "fct_00000000000000000002": 2.5,
+        "fct_00000000000000000003": 150.0,
+        "fct_00000000000000000004": "lvl_00000000000000000002",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:07:00Z",
+      "updated_at": "2026-12-01T09:07:00Z"
+    },
+    {
+      "combination_id": "cmb_a5db53548eda02022ebe",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 45.0,
+        "fct_00000000000000000002": 3.0,
+        "fct_00000000000000000003": 110.0,
+        "fct_00000000000000000004": "lvl_00000000000000000003",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:08:00Z",
+      "updated_at": "2026-12-01T09:08:00Z"
+    },
+    {
+      "combination_id": "cmb_986985c95374b955c916",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 50.0,
+        "fct_00000000000000000002": 3.0,
+        "fct_00000000000000000003": 130.0,
+        "fct_00000000000000000004": "lvl_00000000000000000001",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:09:00Z",
+      "updated_at": "2026-12-01T09:09:00Z"
+    },
+    {
+      "combination_id": "cmb_3ce941256fd983723dec",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 55.0,
+        "fct_00000000000000000002": 0.5,
+        "fct_00000000000000000003": 90.0,
+        "fct_00000000000000000004": "lvl_00000000000000000002",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:10:00Z",
+      "updated_at": "2026-12-01T09:10:00Z"
+    },
+    {
+      "combination_id": "cmb_61836dc3389442d411f5",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 60.0,
+        "fct_00000000000000000002": 0.5,
+        "fct_00000000000000000003": 120.0,
+        "fct_00000000000000000004": "lvl_00000000000000000003",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:11:00Z",
+      "updated_at": "2026-12-01T09:11:00Z"
+    },
+    {
+      "combination_id": "cmb_4770fab3b469540892e3",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 35.0,
+        "fct_00000000000000000002": 1.0,
+        "fct_00000000000000000003": 150.0,
+        "fct_00000000000000000004": "lvl_00000000000000000001",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:12:00Z",
+      "updated_at": "2026-12-01T09:12:00Z"
+    },
+    {
+      "combination_id": "cmb_cb5fbd01e6d5c5260241",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 40.0,
+        "fct_00000000000000000002": 1.0,
+        "fct_00000000000000000003": 110.0,
+        "fct_00000000000000000004": "lvl_00000000000000000002",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:13:00Z",
+      "updated_at": "2026-12-01T09:13:00Z"
+    },
+    {
+      "combination_id": "cmb_bb28e980d1384fb9da5f",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 45.0,
+        "fct_00000000000000000002": 1.75,
+        "fct_00000000000000000003": 130.0,
+        "fct_00000000000000000004": "lvl_00000000000000000003",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:14:00Z",
+      "updated_at": "2026-12-01T09:14:00Z"
+    },
+    {
+      "combination_id": "cmb_1411a4d1dd1cb5938d56",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 50.0,
+        "fct_00000000000000000002": 1.75,
+        "fct_00000000000000000003": 90.0,
+        "fct_00000000000000000004": "lvl_00000000000000000001",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:15:00Z",
+      "updated_at": "2026-12-01T09:15:00Z"
+    },
+    {
+      "combination_id": "cmb_38aa1512f2f7ac2d4da1",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 55.0,
+        "fct_00000000000000000002": 2.5,
+        "fct_00000000000000000003": 120.0,
+        "fct_00000000000000000004": "lvl_00000000000000000002",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:16:00Z",
+      "updated_at": "2026-12-01T09:16:00Z"
+    },
+    {
+      "combination_id": "cmb_4044a92e3454daa0dbdd",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 60.0,
+        "fct_00000000000000000002": 2.5,
+        "fct_00000000000000000003": 150.0,
+        "fct_00000000000000000004": "lvl_00000000000000000003",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:17:00Z",
+      "updated_at": "2026-12-01T09:17:00Z"
+    },
+    {
+      "combination_id": "cmb_dfc0b81ee68a4bb4a8f2",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 35.0,
+        "fct_00000000000000000002": 3.0,
+        "fct_00000000000000000003": 110.0,
+        "fct_00000000000000000004": "lvl_00000000000000000001",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:18:00Z",
+      "updated_at": "2026-12-01T09:18:00Z"
+    },
+    {
+      "combination_id": "cmb_160a85f0b08093ead1ee",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 40.0,
+        "fct_00000000000000000002": 3.0,
+        "fct_00000000000000000003": 130.0,
+        "fct_00000000000000000004": "lvl_00000000000000000002",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:19:00Z",
+      "updated_at": "2026-12-01T09:19:00Z"
+    },
+    {
+      "combination_id": "cmb_49de3b375ff4dfde3266",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 45.0,
+        "fct_00000000000000000002": 0.5,
+        "fct_00000000000000000003": 90.0,
+        "fct_00000000000000000004": "lvl_00000000000000000003",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:20:00Z",
+      "updated_at": "2026-12-01T09:20:00Z"
+    },
+    {
+      "combination_id": "cmb_02d2cac7a0939571d7ec",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 50.0,
+        "fct_00000000000000000002": 0.5,
+        "fct_00000000000000000003": 120.0,
+        "fct_00000000000000000004": "lvl_00000000000000000001",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:21:00Z",
+      "updated_at": "2026-12-01T09:21:00Z"
+    },
+    {
+      "combination_id": "cmb_4f3af8f9a71214f53d83",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 55.0,
+        "fct_00000000000000000002": 1.0,
+        "fct_00000000000000000003": 150.0,
+        "fct_00000000000000000004": "lvl_00000000000000000002",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "included",
+      "exclusion_reason": null,
+      "created_at": "2026-12-01T09:22:00Z",
+      "updated_at": "2026-12-01T09:22:00Z"
+    },
+    {
+      "combination_id": "cmb_a60b2cffeab076e006c1",
+      "project_id": "prj_00000000000000000001",
+      "factor_values": {
+        "fct_00000000000000000001": 60.0,
+        "fct_00000000000000000002": 1.0,
+        "fct_00000000000000000003": 110.0,
+        "fct_00000000000000000004": "lvl_00000000000000000003",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "exclusion_status": "excluded",
+      "exclusion_reason": "설비 점검으로 시험 제외",
+      "created_at": "2026-12-01T09:23:00Z",
+      "updated_at": "2026-12-01T09:23:00Z"
+    }
+  ],
+  "measurements": [
+    {
+      "measurement_id": "msr_00000000000000000001",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_8583b466ac6ee4aade4c",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 807.0,
+      "repeats": [
+        806.95,
+        807.0,
+        807.05
+      ],
+      "timestamp": "2026-12-01T10:00:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000002",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_8583b466ac6ee4aade4c",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 3.01,
+      "repeats": [
+        2.96,
+        3.01,
+        3.06
+      ],
+      "timestamp": "2026-12-01T10:00:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000003",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_8583b466ac6ee4aade4c",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 0.97,
+      "repeats": [
+        0.92,
+        0.97,
+        1.02
+      ],
+      "timestamp": "2026-12-01T10:00:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000004",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_8583b466ac6ee4aade4c",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 86.78,
+      "repeats": [
+        86.73,
+        86.78,
+        86.83
+      ],
+      "timestamp": "2026-12-01T10:00:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000005",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_8583b466ac6ee4aade4c",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 61.38,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:00:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000006",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_8583b466ac6ee4aade4c",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 38.62,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:00:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000007",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_8583b466ac6ee4aade4c",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 2925.0,
+      "repeats": [
+        2924.95,
+        2925.0,
+        2925.05
+      ],
+      "timestamp": "2026-12-01T10:00:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000008",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_9fd8a74ad60d7bdb128f",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 797.6,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:01:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:01:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000009",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_9fd8a74ad60d7bdb128f",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 3.06,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:01:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:01:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000010",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_9fd8a74ad60d7bdb128f",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 0.68,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:01:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:01:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000011",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_9fd8a74ad60d7bdb128f",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 89.03,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:01:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:01:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000012",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_9fd8a74ad60d7bdb128f",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 61.69,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:01:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:01:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000013",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_9fd8a74ad60d7bdb128f",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 38.31,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:01:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:01:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000014",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_9fd8a74ad60d7bdb128f",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 2949.5,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:01:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:01:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000015",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a3ca3a89dde460a1ad58",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 915.2,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:02:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:02:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000016",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a3ca3a89dde460a1ad58",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 3.49,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:02:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:02:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000017",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a3ca3a89dde460a1ad58",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 2.7,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:02:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:02:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000018",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a3ca3a89dde460a1ad58",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 91.06,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:02:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:02:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000019",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a3ca3a89dde460a1ad58",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 63.48,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:02:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:02:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000020",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a3ca3a89dde460a1ad58",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 36.52,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:02:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:02:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000021",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a3ca3a89dde460a1ad58",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 3589.0,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:02:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:02:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000022",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_aa15e261d4827a72e42a",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 993.5,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:03:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:03:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000023",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_aa15e261d4827a72e42a",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 3.32,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:03:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:03:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000024",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_aa15e261d4827a72e42a",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 2.56,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:03:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:03:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000025",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_aa15e261d4827a72e42a",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 88.06,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:03:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:03:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000026",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_aa15e261d4827a72e42a",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 63.7,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:03:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:03:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000027",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_aa15e261d4827a72e42a",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 36.3,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:03:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:03:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000028",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_aa15e261d4827a72e42a",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 3627.5,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:03:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:03:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000029",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_db4b4b934d2fba43d2e0",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 1051.1,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:04:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:04:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000030",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_db4b4b934d2fba43d2e0",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 3.23,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:04:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:04:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000031",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_db4b4b934d2fba43d2e0",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 2.73,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:04:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:04:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000032",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_db4b4b934d2fba43d2e0",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 89.25,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:04:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:04:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000033",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_db4b4b934d2fba43d2e0",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 62.72,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:04:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:04:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000034",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_db4b4b934d2fba43d2e0",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 37.28,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:04:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:04:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000035",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_db4b4b934d2fba43d2e0",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 4312.0,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:04:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:04:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000036",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_ab5527749c8fc645d8c9",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 1212.2,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:05:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:05:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000037",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_ab5527749c8fc645d8c9",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 3.49,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:05:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:05:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000038",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_ab5527749c8fc645d8c9",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 4.43,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:05:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:05:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000039",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_ab5527749c8fc645d8c9",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 86.25,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:05:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:05:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000040",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_ab5527749c8fc645d8c9",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 65.32,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:05:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:05:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000041",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_ab5527749c8fc645d8c9",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 34.68,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:05:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:05:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000042",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_ab5527749c8fc645d8c9",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 4511.5,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:05:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:05:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000043",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_c79ec4539e937bdd8026",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 920.5,
+      "repeats": [
+        920.45,
+        920.5,
+        920.55
+      ],
+      "timestamp": "2026-12-01T10:06:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:06:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000044",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_c79ec4539e937bdd8026",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 2.83,
+      "repeats": [
+        2.78,
+        2.83,
+        2.88
+      ],
+      "timestamp": "2026-12-01T10:06:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:06:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000045",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_c79ec4539e937bdd8026",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 2.21,
+      "repeats": [
+        2.16,
+        2.21,
+        2.26
+      ],
+      "timestamp": "2026-12-01T10:06:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:06:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000046",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_c79ec4539e937bdd8026",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 88.19,
+      "repeats": [
+        88.14,
+        88.19,
+        88.24
+      ],
+      "timestamp": "2026-12-01T10:06:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:06:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000047",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_c79ec4539e937bdd8026",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 58.29,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:06:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:06:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000048",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_c79ec4539e937bdd8026",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 41.71,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:06:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:06:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000049",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_c79ec4539e937bdd8026",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 4685.0,
+      "repeats": [
+        4684.95,
+        4685.0,
+        4685.05
+      ],
+      "timestamp": "2026-12-01T10:06:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:06:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000050",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_1c717410f98f928192c9",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 911.1,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:07:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:07:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000051",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_1c717410f98f928192c9",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 2.88,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:07:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:07:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000052",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_1c717410f98f928192c9",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 1.92,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:07:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:07:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000053",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_1c717410f98f928192c9",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 90.44,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:07:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:07:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000054",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_1c717410f98f928192c9",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 57.99,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:07:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:07:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000055",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_1c717410f98f928192c9",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 42.01,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:07:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:07:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000056",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_1c717410f98f928192c9",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 4709.5,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:07:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:07:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000057",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a5db53548eda02022ebe",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 1109.2,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:08:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:08:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000058",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a5db53548eda02022ebe",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 3.07,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:08:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:08:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000059",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a5db53548eda02022ebe",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 3.94,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:08:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:08:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000060",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a5db53548eda02022ebe",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 87.22,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:08:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:08:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000061",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a5db53548eda02022ebe",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 60.15,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:08:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:08:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000062",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a5db53548eda02022ebe",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 39.85,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:08:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:08:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000063",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a5db53548eda02022ebe",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 5349.0,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:08:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:08:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000064",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_986985c95374b955c916",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 1118.5,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:09:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:09:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000065",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_986985c95374b955c916",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 3.12,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:09:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:09:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000066",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_986985c95374b955c916",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 3.8,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:09:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:09:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000067",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_986985c95374b955c916",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 88.72,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:09:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:09:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000068",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_986985c95374b955c916",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 60.57,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:09:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:09:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000069",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_986985c95374b955c916",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 39.43,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:09:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:09:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000070",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_986985c95374b955c916",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 5387.5,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:09:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:09:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000071",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_3ce941256fd983723dec",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 1004.6,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:10:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:10:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000072",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_3ce941256fd983723dec",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 3.27,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:10:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:10:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000073",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_3ce941256fd983723dec",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 1.96,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:10:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:10:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000074",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_3ce941256fd983723dec",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 86.78,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:10:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:10:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000075",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_3ce941256fd983723dec",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 64.77,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:10:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:10:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000076",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_3ce941256fd983723dec",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 35.23,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:10:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:10:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000077",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_3ce941256fd983723dec",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 3212.0,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:10:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:10:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000078",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_61836dc3389442d411f5",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 1085.2,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:11:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:11:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000079",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_61836dc3389442d411f5",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 3.77,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:11:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:11:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000080",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_61836dc3389442d411f5",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 3.66,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:11:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:11:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000081",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_61836dc3389442d411f5",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 89.03,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:11:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:11:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000082",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_61836dc3389442d411f5",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 67.76,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:11:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:11:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000083",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_61836dc3389442d411f5",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 32.24,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:11:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:11:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000084",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_61836dc3389442d411f5",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 3411.5,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:11:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:11:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000085",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4770fab3b469540892e3",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 775.0,
+      "repeats": [
+        774.95,
+        775.0,
+        775.05
+      ],
+      "timestamp": "2026-12-01T10:12:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:12:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000086",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4770fab3b469540892e3",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 3.15,
+      "repeats": [
+        3.1,
+        3.15,
+        3.2
+      ],
+      "timestamp": "2026-12-01T10:12:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:12:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000087",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4770fab3b469540892e3",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 1.29,
+      "repeats": [
+        1.24,
+        1.29,
+        1.34
+      ],
+      "timestamp": "2026-12-01T10:12:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:12:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000088",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4770fab3b469540892e3",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 91.06,
+      "repeats": [
+        91.01,
+        91.06,
+        91.11
+      ],
+      "timestamp": "2026-12-01T10:12:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:12:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000089",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4770fab3b469540892e3",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 60.72,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:12:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:12:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000090",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4770fab3b469540892e3",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 39.28,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:12:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:12:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000091",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4770fab3b469540892e3",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 3365.0,
+      "repeats": [
+        3364.95,
+        3365.0,
+        3365.05
+      ],
+      "timestamp": "2026-12-01T10:12:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:12:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000092",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_cb5fbd01e6d5c5260241",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 846.1,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:13:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:13:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000093",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_cb5fbd01e6d5c5260241",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 2.95,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:13:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:13:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000094",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_cb5fbd01e6d5c5260241",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 0.99,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:13:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:13:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000095",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_cb5fbd01e6d5c5260241",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 88.06,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:13:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:13:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000096",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_cb5fbd01e6d5c5260241",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 60.49,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:13:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:13:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000097",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_cb5fbd01e6d5c5260241",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 39.51,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:13:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:13:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000098",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_cb5fbd01e6d5c5260241",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 3389.5,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:13:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:13:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000099",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_bb28e980d1384fb9da5f",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 993.7,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:14:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:14:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000100",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_bb28e980d1384fb9da5f",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 3.31,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:14:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:14:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000101",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_bb28e980d1384fb9da5f",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 3.16,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:14:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:14:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000102",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_bb28e980d1384fb9da5f",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 89.25,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:14:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:14:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000103",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_bb28e980d1384fb9da5f",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 62.45,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:14:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:14:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000104",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_bb28e980d1384fb9da5f",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 37.55,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:14:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:14:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000105",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_bb28e980d1384fb9da5f",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 4249.0,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:14:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:14:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000106",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_1411a4d1dd1cb5938d56",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 1072.0,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:15:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:15:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000107",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_1411a4d1dd1cb5938d56",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 3.15,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:15:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:15:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000108",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_1411a4d1dd1cb5938d56",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 3.03,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:15:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:15:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000109",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_1411a4d1dd1cb5938d56",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 86.25,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:15:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:15:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000110",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_1411a4d1dd1cb5938d56",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 62.69,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:15:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:15:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000111",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_1411a4d1dd1cb5938d56",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 37.31,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:15:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:15:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000112",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_1411a4d1dd1cb5938d56",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 4287.5,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:15:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:15:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000113",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_38aa1512f2f7ac2d4da1",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 1118.1,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:16:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:16:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000114",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_38aa1512f2f7ac2d4da1",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 3.09,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:16:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:16:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000115",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_38aa1512f2f7ac2d4da1",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 3.19,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:16:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:16:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000116",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_38aa1512f2f7ac2d4da1",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 88.19,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:16:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:16:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000117",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_38aa1512f2f7ac2d4da1",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 61.29,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:16:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:16:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000118",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_38aa1512f2f7ac2d4da1",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 38.71,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:16:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:16:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000119",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_38aa1512f2f7ac2d4da1",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 4972.0,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:16:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:16:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000120",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4044a92e3454daa0dbdd",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 1198.7,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:17:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:17:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000121",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4044a92e3454daa0dbdd",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 3.59,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:17:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:17:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000122",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4044a92e3454daa0dbdd",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 4.9,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:17:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:17:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000123",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4044a92e3454daa0dbdd",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 90.44,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:17:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:17:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000124",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4044a92e3454daa0dbdd",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 64.4,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:17:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:17:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000125",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4044a92e3454daa0dbdd",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 35.6,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:17:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:17:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000126",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4044a92e3454daa0dbdd",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 5171.5,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:17:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:17:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000127",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_dfc0b81ee68a4bb4a8f2",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 969.0,
+      "repeats": [
+        968.95,
+        969.0,
+        969.05
+      ],
+      "timestamp": "2026-12-01T10:18:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:18:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000128",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_dfc0b81ee68a4bb4a8f2",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 2.73,
+      "repeats": [
+        2.68,
+        2.73,
+        2.78
+      ],
+      "timestamp": "2026-12-01T10:18:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:18:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000129",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_dfc0b81ee68a4bb4a8f2",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 2.52,
+      "repeats": [
+        2.47,
+        2.52,
+        2.57
+      ],
+      "timestamp": "2026-12-01T10:18:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:18:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000130",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_dfc0b81ee68a4bb4a8f2",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 87.22,
+      "repeats": [
+        87.17,
+        87.22,
+        87.27
+      ],
+      "timestamp": "2026-12-01T10:18:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:18:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000131",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_dfc0b81ee68a4bb4a8f2",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 57.2,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:18:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:18:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000132",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_dfc0b81ee68a4bb4a8f2",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 42.8,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:18:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:18:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000133",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_dfc0b81ee68a4bb4a8f2",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 5125.0,
+      "repeats": [
+        5124.95,
+        5125.0,
+        5125.05
+      ],
+      "timestamp": "2026-12-01T10:18:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:18:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000134",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_160a85f0b08093ead1ee",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 971.1,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:19:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:19:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000135",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_160a85f0b08093ead1ee",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 2.74,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:19:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:19:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000136",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_160a85f0b08093ead1ee",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 2.23,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:19:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:19:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000137",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_160a85f0b08093ead1ee",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 88.72,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:19:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:19:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000138",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_160a85f0b08093ead1ee",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 57.27,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:19:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:19:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000139",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_160a85f0b08093ead1ee",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 42.73,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:19:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:19:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000140",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_160a85f0b08093ead1ee",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 5149.5,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:19:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:19:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000141",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_49de3b375ff4dfde3266",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 947.2,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:20:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:20:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000142",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_49de3b375ff4dfde3266",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "ACTUAL",
+      "value": 3.35,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:20:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:20:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000143",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_49de3b375ff4dfde3266",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "ACTUAL",
+      "value": 2.39,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:20:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:20:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000144",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_49de3b375ff4dfde3266",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "ACTUAL",
+      "value": 86.78,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:20:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:20:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000145",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_49de3b375ff4dfde3266",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "ACTUAL",
+      "value": 64.61,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:20:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:20:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000146",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_49de3b375ff4dfde3266",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "ACTUAL",
+      "value": 35.39,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:20:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:20:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000147",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_49de3b375ff4dfde3266",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "ACTUAL",
+      "value": 3149.0,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:20:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:20:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000148",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_02d2cac7a0939571d7ec",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "MISSING",
+      "value": null,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:21:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": "시험 장비 미가동",
+      "created_at": "2026-12-01T10:21:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000149",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_02d2cac7a0939571d7ec",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "MISSING",
+      "value": null,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:21:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": "시험 장비 미가동",
+      "created_at": "2026-12-01T10:21:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000150",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_02d2cac7a0939571d7ec",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "MISSING",
+      "value": null,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:21:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": "시험 장비 미가동",
+      "created_at": "2026-12-01T10:21:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000151",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_02d2cac7a0939571d7ec",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "MISSING",
+      "value": null,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:21:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": "시험 장비 미가동",
+      "created_at": "2026-12-01T10:21:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000152",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_02d2cac7a0939571d7ec",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "MISSING",
+      "value": null,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:21:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": "시험 장비 미가동",
+      "created_at": "2026-12-01T10:21:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000153",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_02d2cac7a0939571d7ec",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "MISSING",
+      "value": null,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:21:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": "시험 장비 미가동",
+      "created_at": "2026-12-01T10:21:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000154",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_02d2cac7a0939571d7ec",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "MISSING",
+      "value": null,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:21:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": "시험 장비 미가동",
+      "created_at": "2026-12-01T10:21:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000155",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4f3af8f9a71214f53d83",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "MISSING",
+      "value": null,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:22:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": "시험 장비 미가동",
+      "created_at": "2026-12-01T10:22:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000156",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4f3af8f9a71214f53d83",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "MISSING",
+      "value": null,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:22:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": "시험 장비 미가동",
+      "created_at": "2026-12-01T10:22:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000157",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4f3af8f9a71214f53d83",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "MISSING",
+      "value": null,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:22:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": "시험 장비 미가동",
+      "created_at": "2026-12-01T10:22:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000158",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4f3af8f9a71214f53d83",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "MISSING",
+      "value": null,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:22:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": "시험 장비 미가동",
+      "created_at": "2026-12-01T10:22:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000159",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4f3af8f9a71214f53d83",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "MISSING",
+      "value": null,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:22:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": "시험 장비 미가동",
+      "created_at": "2026-12-01T10:22:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000160",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4f3af8f9a71214f53d83",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "MISSING",
+      "value": null,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:22:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": "시험 장비 미가동",
+      "created_at": "2026-12-01T10:22:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000161",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_4f3af8f9a71214f53d83",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "MISSING",
+      "value": null,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:22:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": "시험 장비 미가동",
+      "created_at": "2026-12-01T10:22:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000162",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a60b2cffeab076e006c1",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "ACTUAL",
+      "value": 1133.7,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:23:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": null,
+      "created_at": "2026-12-01T10:23:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000163",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a60b2cffeab076e006c1",
+      "response_id": "rsp_00000000000000000002",
+      "value_type": "MISSING",
+      "value": null,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:23:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": "시험 장비 미가동",
+      "created_at": "2026-12-01T10:23:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000164",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a60b2cffeab076e006c1",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "MISSING",
+      "value": null,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:23:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": "시험 장비 미가동",
+      "created_at": "2026-12-01T10:23:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000165",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a60b2cffeab076e006c1",
+      "response_id": "rsp_00000000000000000004",
+      "value_type": "MISSING",
+      "value": null,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:23:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": "시험 장비 미가동",
+      "created_at": "2026-12-01T10:23:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000166",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a60b2cffeab076e006c1",
+      "response_id": "rsp_00000000000000000005",
+      "value_type": "MISSING",
+      "value": null,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:23:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": "시험 장비 미가동",
+      "created_at": "2026-12-01T10:23:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000167",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a60b2cffeab076e006c1",
+      "response_id": "rsp_00000000000000000006",
+      "value_type": "MISSING",
+      "value": null,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:23:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": "시험 장비 미가동",
+      "created_at": "2026-12-01T10:23:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000168",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_a60b2cffeab076e006c1",
+      "response_id": "rsp_00000000000000000007",
+      "value_type": "MISSING",
+      "value": null,
+      "repeats": [],
+      "timestamp": "2026-12-01T10:23:00Z",
+      "source_note": "2026-12 배치",
+      "model_version_id": null,
+      "missing_reason": "시험 장비 미가동",
+      "created_at": "2026-12-01T10:23:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000501",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_8583b466ac6ee4aade4c",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "PREDICTED",
+      "value": 807.0,
+      "repeats": [],
+      "timestamp": "2026-12-01T15:40:00Z",
+      "source_note": "predicted copy",
+      "model_version_id": "mdl_00000000000000000001",
+      "missing_reason": null,
+      "created_at": "2026-12-01T15:40:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000502",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_8583b466ac6ee4aade4c",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "PREDICTED",
+      "value": 0.97,
+      "repeats": [],
+      "timestamp": "2026-12-01T15:40:00Z",
+      "source_note": "predicted copy",
+      "model_version_id": "mdl_00000000000000000001",
+      "missing_reason": null,
+      "created_at": "2026-12-01T15:40:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000503",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_9fd8a74ad60d7bdb128f",
+      "response_id": "rsp_00000000000000000001",
+      "value_type": "PREDICTED",
+      "value": 797.6,
+      "repeats": [],
+      "timestamp": "2026-12-01T15:41:00Z",
+      "source_note": "predicted copy",
+      "model_version_id": "mdl_00000000000000000001",
+      "missing_reason": null,
+      "created_at": "2026-12-01T15:41:00Z"
+    },
+    {
+      "measurement_id": "msr_00000000000000000504",
+      "project_id": "prj_00000000000000000001",
+      "combination_id": "cmb_9fd8a74ad60d7bdb128f",
+      "response_id": "rsp_00000000000000000003",
+      "value_type": "PREDICTED",
+      "value": 0.68,
+      "repeats": [],
+      "timestamp": "2026-12-01T15:41:00Z",
+      "source_note": "predicted copy",
+      "model_version_id": "mdl_00000000000000000001",
+      "missing_reason": null,
+      "created_at": "2026-12-01T15:41:00Z"
+    }
+  ],
+  "snapshots": [
+    {
+      "snapshot_id": "snp_00000000000000000001",
+      "project_id": "prj_00000000000000000001",
+      "label": "R1.0 synthetic baseline",
+      "created_at": "2026-12-01T13:00:00Z",
+      "content_hash": "327cc2fa90fe6fcaeac7e85a801422d66fec193ab4de1e2d26e187781aa36755",
+      "counts": {
+        "factor_count": 5,
+        "response_count": 7,
+        "combination_count": 24,
+        "included_combination_count": 23,
+        "excluded_combination_count": 1,
+        "measurement_total": 168,
+        "measurement_actual": 148,
+        "measurement_predicted": 0,
+        "measurement_missing": 20
+      },
+      "parent_snapshot_id": null,
+      "storage_ref": "fixtures://snp_00000000000000000001"
+    }
+  ],
+  "models": [
+    {
+      "model_version_id": "mdl_00000000000000000001",
+      "project_id": "prj_00000000000000000001",
+      "version_label": "v1",
+      "status": "ACTIVE",
+      "parent_model_version_id": null,
+      "snapshot_id": "snp_00000000000000000001",
+      "algorithm": "ols",
+      "hyperparameters": {},
+      "feature_schema": [
+        {
+          "factor_id": "fct_00000000000000000001",
+          "name": "resin_ratio",
+          "display_name": "수지 배합비",
+          "factor_type": "continuous",
+          "unit": "wt%",
+          "levels": [],
+          "range": {
+            "min": 30.0,
+            "max": 60.0,
+            "step": 5.0
+          },
+          "columns": [
+            "resin_ratio"
+          ]
+        },
+        {
+          "factor_id": "fct_00000000000000000002",
+          "name": "additive_ratio",
+          "display_name": "첨가제 함량",
+          "factor_type": "continuous",
+          "unit": "phr",
+          "levels": [],
+          "range": {
+            "min": 0.5,
+            "max": 3.0,
+            "step": 0.25
+          },
+          "columns": [
+            "additive_ratio"
+          ]
+        },
+        {
+          "factor_id": "fct_00000000000000000003",
+          "name": "cure_temp",
+          "display_name": "경화 온도",
+          "factor_type": "continuous",
+          "unit": "°C",
+          "levels": [],
+          "range": {
+            "min": 90.0,
+            "max": 150.0,
+            "step": 5.0
+          },
+          "columns": [
+            "cure_temp"
+          ]
+        },
+        {
+          "factor_id": "fct_00000000000000000004",
+          "name": "substrate",
+          "display_name": "기재",
+          "factor_type": "categorical",
+          "unit": null,
+          "levels": [
+            {
+              "level_id": "lvl_00000000000000000001",
+              "factor_id": "fct_00000000000000000004",
+              "label": "PET",
+              "description": "",
+              "order": 0
+            },
+            {
+              "level_id": "lvl_00000000000000000002",
+              "factor_id": "fct_00000000000000000004",
+              "label": "PC",
+              "description": "",
+              "order": 1
+            },
+            {
+              "level_id": "lvl_00000000000000000003",
+              "factor_id": "fct_00000000000000000004",
+              "label": "GLASS",
+              "description": "",
+              "order": 2
+            }
+          ],
+          "range": null,
+          "columns": [
+            "substrate=PET",
+            "substrate=PC",
+            "substrate=GLASS"
+          ]
+        },
+        {
+          "factor_id": "fct_00000000000000000005",
+          "name": "additive_type",
+          "display_name": "첨가제 타입",
+          "factor_type": "categorical",
+          "unit": null,
+          "levels": [
+            {
+              "level_id": "lvl_00000000000000000004",
+              "factor_id": "fct_00000000000000000005",
+              "label": "STD",
+              "description": "",
+              "order": 0
+            },
+            {
+              "level_id": "lvl_00000000000000000005",
+              "factor_id": "fct_00000000000000000005",
+              "label": "LOW_HALO",
+              "description": "",
+              "order": 1
+            },
+            {
+              "level_id": "lvl_00000000000000000006",
+              "factor_id": "fct_00000000000000000005",
+              "label": "HIGH_FLOW",
+              "description": "",
+              "order": 2
+            }
+          ],
+          "range": null,
+          "columns": [
+            "additive_type=STD",
+            "additive_type=LOW_HALO",
+            "additive_type=HIGH_FLOW"
+          ]
+        }
+      ],
+      "response_schema": [
+        {
+          "response_id": "rsp_00000000000000000001",
+          "name": "viscosity",
+          "display_name": "점도",
+          "unit": "cP",
+          "constraint_type": "continuous",
+          "min_value": 0.0,
+          "max_value": null,
+          "group_id": null
+        },
+        {
+          "response_id": "rsp_00000000000000000002",
+          "name": "adhesion",
+          "display_name": "밀착력",
+          "unit": "grade",
+          "constraint_type": "bounded",
+          "min_value": 0.0,
+          "max_value": 5.0,
+          "group_id": null
+        },
+        {
+          "response_id": "rsp_00000000000000000003",
+          "name": "haze",
+          "display_name": "헤이즈",
+          "unit": "%",
+          "constraint_type": "percentage_0_100",
+          "min_value": 0.0,
+          "max_value": 100.0,
+          "group_id": null
+        },
+        {
+          "response_id": "rsp_00000000000000000004",
+          "name": "cure_conversion",
+          "display_name": "경화 전환율",
+          "unit": "%",
+          "constraint_type": "percentage_0_100",
+          "min_value": 0.0,
+          "max_value": 100.0,
+          "group_id": null
+        },
+        {
+          "response_id": "rsp_00000000000000000005",
+          "name": "organic_phase",
+          "display_name": "유기상 비율",
+          "unit": "%",
+          "constraint_type": "sum_100_group",
+          "min_value": 0.0,
+          "max_value": 100.0,
+          "group_id": "cured_composition"
+        },
+        {
+          "response_id": "rsp_00000000000000000006",
+          "name": "inorganic_phase",
+          "display_name": "무기상 비율",
+          "unit": "%",
+          "constraint_type": "sum_100_group",
+          "min_value": 0.0,
+          "max_value": 100.0,
+          "group_id": "cured_composition"
+        },
+        {
+          "response_id": "rsp_00000000000000000007",
+          "name": "cost_index",
+          "display_name": "원가 지수",
+          "unit": "KRW/kg",
+          "constraint_type": "continuous",
+          "min_value": 0.0,
+          "max_value": null,
+          "group_id": null
+        }
+      ],
+      "preprocessing_config": {
+        "encoder": "one_hot",
+        "missing_policy": "drop",
+        "standardize": true,
+        "polynomial_degree": null,
+        "random_seed": 42
+      },
+      "feature_stats": [
+        {
+          "column": "resin_ratio",
+          "mean": 46.42857142857143,
+          "std": 8.471641368884379,
+          "min_value": 35.0,
+          "max_value": 60.0
+        },
+        {
+          "column": "additive_ratio",
+          "mean": 1.6904761904761905,
+          "std": 0.9382885950113349,
+          "min_value": 0.5,
+          "max_value": 3.0
+        },
+        {
+          "column": "cure_temp",
+          "mean": 118.57142857142857,
+          "std": 20.537008240807452,
+          "min_value": 90.0,
+          "max_value": 150.0
+        },
+        {
+          "column": "substrate=PET",
+          "mean": 0.3333333333333333,
+          "std": 0.4714045207910316,
+          "min_value": 0.0,
+          "max_value": 1.0
+        },
+        {
+          "column": "substrate=PC",
+          "mean": 0.3333333333333333,
+          "std": 0.4714045207910316,
+          "min_value": 0.0,
+          "max_value": 1.0
+        },
+        {
+          "column": "substrate=GLASS",
+          "mean": 0.3333333333333333,
+          "std": 0.4714045207910316,
+          "min_value": 0.0,
+          "max_value": 1.0
+        },
+        {
+          "column": "additive_type=STD",
+          "mean": 1.0,
+          "std": 1.0,
+          "min_value": 1.0,
+          "max_value": 1.0
+        },
+        {
+          "column": "additive_type=LOW_HALO",
+          "mean": 0.0,
+          "std": 1.0,
+          "min_value": 0.0,
+          "max_value": 0.0
+        },
+        {
+          "column": "additive_type=HIGH_FLOW",
+          "mean": 0.0,
+          "std": 1.0,
+          "min_value": 0.0,
+          "max_value": 0.0
+        }
+      ],
+      "coefficients": {
+        "intercept": {
+          "rsp_00000000000000000001": 991.2666666666668,
+          "rsp_00000000000000000002": 3.171219455148026,
+          "rsp_00000000000000000003": 2.630249047303539,
+          "rsp_00000000000000000004": 88.41764421145868,
+          "rsp_00000000000000000005": 61.828585359575804,
+          "rsp_00000000000000000006": 38.17141464042421,
+          "rsp_00000000000000000007": 4167.952380952381
+        },
+        "terms": [
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 97.42387574217045,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 69.43335603083824,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": -23.617559476928843,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 1.1313708498985016,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": -14.142135623730775,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 13.010764773832374,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.17808078495887794,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": -0.13135102978915042,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.07127942145916523,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.00520041495158391,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": -0.07143656991737518,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.06623615496579151,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.7197888844893405,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.5814706725098407,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.0015067988373221406,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.02434934331331846,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": -0.3142013250296422,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.28985198171632415,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 0.00016449393760572183,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": -0.3956681358970757,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 1.5411994947199192,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 6.47978722908458e-05,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": -2.0730787815044286e-05,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": -4.40670844700006e-05,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 1.8307332574345097,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": -1.5899592415816328,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.06443695995061541,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.05546196454521328,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": -0.4640433284898081,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.4085813639445994,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": -1.8307332574345179,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 1.589959241581594,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": -0.06443695995063943,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": -0.05546196454519653,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 0.464043328489819,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": -0.4085813639446203,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 148.25372395547657,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 825.6939636099723,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": -1.6453728506142255e-12,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 2.199887763692751,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": -27.498597046143793,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 25.29870928245141,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 0.0,
+            "std_error": null
+          }
+        ],
+        "computed_at": "2026-12-12T13:45:54.436727Z"
+      },
+      "evaluation_metrics": {
+        "response_metrics": {
+          "rsp_00000000000000000001": {
+            "response_id": "rsp_00000000000000000001",
+            "r2": 1.0,
+            "rmse": 7.793976920312439e-13,
+            "mae": 5.684341886080801e-13,
+            "mape": 5.764455269708376e-14,
+            "n_train": 16,
+            "n_test": 5
+          },
+          "rsp_00000000000000000002": {
+            "response_id": "rsp_00000000000000000002",
+            "r2": 0.9996630145762436,
+            "rmse": 0.0017314220541902552,
+            "mae": 0.0014746919746905895,
+            "mape": 0.04607345358933084,
+            "n_train": 16,
+            "n_test": 5
+          },
+          "rsp_00000000000000000003": {
+            "response_id": "rsp_00000000000000000003",
+            "r2": 0.999904711792172,
+            "rmse": 0.006823161395407788,
+            "mae": 0.0064631107723880366,
+            "mape": 0.29312885385692167,
+            "n_train": 16,
+            "n_test": 5
+          },
+          "rsp_00000000000000000004": {
+            "response_id": "rsp_00000000000000000004",
+            "r2": 0.999991079681549,
+            "rmse": 0.005218129892758972,
+            "mae": 0.004808016725507969,
+            "mape": 0.005439966131690868,
+            "n_train": 16,
+            "n_test": 5
+          },
+          "rsp_00000000000000000005": {
+            "response_id": "rsp_00000000000000000005",
+            "r2": 0.9900315659443352,
+            "rmse": 0.16571566044380018,
+            "mae": 0.13368910299320333,
+            "mape": 0.2095023181842316,
+            "n_train": 16,
+            "n_test": 5
+          },
+          "rsp_00000000000000000006": {
+            "response_id": "rsp_00000000000000000006",
+            "r2": 0.9900315659443296,
+            "rmse": 0.16571566044384692,
+            "mae": 0.13368910299323886,
+            "mape": 0.37010008167709396,
+            "n_train": 16,
+            "n_test": 5
+          },
+          "rsp_00000000000000000007": {
+            "response_id": "rsp_00000000000000000007",
+            "r2": 1.0,
+            "rmse": 3.733362200687005e-12,
+            "mae": 3.54702933691442e-12,
+            "mape": 9.537613105295608e-14,
+            "n_train": 16,
+            "n_test": 5
+          }
+        },
+        "r2_macro": 0.9970888482769471,
+        "rmse_macro": 0.0493148620335024,
+        "cv_folds": 3,
+        "cv_r2_mean": 0.9982267133919862,
+        "cv_rmse_mean": 0.055859469659638845,
+        "fold_scores": [
+          {
+            "fold": 0,
+            "train_size": 14,
+            "test_size": 7,
+            "r2": 0.9973957873159071,
+            "rmse": 0.06094476373660868
+          },
+          {
+            "fold": 1,
+            "train_size": 14,
+            "test_size": 7,
+            "r2": 0.9986511501767641,
+            "rmse": 0.05964707015307276
+          },
+          {
+            "fold": 2,
+            "train_size": 14,
+            "test_size": 7,
+            "r2": 0.9986332026832875,
+            "rmse": 0.04698657508923509
+          }
+        ],
+        "evaluated_at": "2026-12-12T13:45:54.436727Z",
+        "snapshot_id": "snp_00000000000000000001"
+      },
+      "promotion_decision": {
+        "decision": "promoted",
+        "reason": "초기 baseline 모델 승격",
+        "decided_at": "2026-12-01T14:00:00Z",
+        "decided_by": "PO",
+        "compared_to_model_id": null,
+        "metric_name": null,
+        "metric_delta": null
+      },
+      "artifact_path": null,
+      "trained_at": "2026-12-12T13:45:54.436727Z",
+      "created_at": "2026-12-12T13:45:54.436727Z",
+      "updated_at": "2026-12-12T13:45:54.436727Z"
+    },
+    {
+      "model_version_id": "mdl_00000000000000000002",
+      "project_id": "prj_00000000000000000001",
+      "version_label": "v2",
+      "status": "CANDIDATE",
+      "parent_model_version_id": "mdl_00000000000000000001",
+      "snapshot_id": "snp_00000000000000000001",
+      "algorithm": "polynomial",
+      "hyperparameters": {},
+      "feature_schema": [
+        {
+          "factor_id": "fct_00000000000000000001",
+          "name": "resin_ratio",
+          "display_name": "수지 배합비",
+          "factor_type": "continuous",
+          "unit": "wt%",
+          "levels": [],
+          "range": {
+            "min": 30.0,
+            "max": 60.0,
+            "step": 5.0
+          },
+          "columns": [
+            "resin_ratio",
+            "resin_ratio^2"
+          ]
+        },
+        {
+          "factor_id": "fct_00000000000000000002",
+          "name": "additive_ratio",
+          "display_name": "첨가제 함량",
+          "factor_type": "continuous",
+          "unit": "phr",
+          "levels": [],
+          "range": {
+            "min": 0.5,
+            "max": 3.0,
+            "step": 0.25
+          },
+          "columns": [
+            "additive_ratio",
+            "additive_ratio^2"
+          ]
+        },
+        {
+          "factor_id": "fct_00000000000000000003",
+          "name": "cure_temp",
+          "display_name": "경화 온도",
+          "factor_type": "continuous",
+          "unit": "°C",
+          "levels": [],
+          "range": {
+            "min": 90.0,
+            "max": 150.0,
+            "step": 5.0
+          },
+          "columns": [
+            "cure_temp",
+            "cure_temp^2"
+          ]
+        },
+        {
+          "factor_id": "fct_00000000000000000004",
+          "name": "substrate",
+          "display_name": "기재",
+          "factor_type": "categorical",
+          "unit": null,
+          "levels": [
+            {
+              "level_id": "lvl_00000000000000000001",
+              "factor_id": "fct_00000000000000000004",
+              "label": "PET",
+              "description": "",
+              "order": 0
+            },
+            {
+              "level_id": "lvl_00000000000000000002",
+              "factor_id": "fct_00000000000000000004",
+              "label": "PC",
+              "description": "",
+              "order": 1
+            },
+            {
+              "level_id": "lvl_00000000000000000003",
+              "factor_id": "fct_00000000000000000004",
+              "label": "GLASS",
+              "description": "",
+              "order": 2
+            }
+          ],
+          "range": null,
+          "columns": [
+            "substrate=PET",
+            "substrate=PC",
+            "substrate=GLASS"
+          ]
+        },
+        {
+          "factor_id": "fct_00000000000000000005",
+          "name": "additive_type",
+          "display_name": "첨가제 타입",
+          "factor_type": "categorical",
+          "unit": null,
+          "levels": [
+            {
+              "level_id": "lvl_00000000000000000004",
+              "factor_id": "fct_00000000000000000005",
+              "label": "STD",
+              "description": "",
+              "order": 0
+            },
+            {
+              "level_id": "lvl_00000000000000000005",
+              "factor_id": "fct_00000000000000000005",
+              "label": "LOW_HALO",
+              "description": "",
+              "order": 1
+            },
+            {
+              "level_id": "lvl_00000000000000000006",
+              "factor_id": "fct_00000000000000000005",
+              "label": "HIGH_FLOW",
+              "description": "",
+              "order": 2
+            }
+          ],
+          "range": null,
+          "columns": [
+            "additive_type=STD",
+            "additive_type=LOW_HALO",
+            "additive_type=HIGH_FLOW"
+          ]
+        }
+      ],
+      "response_schema": [
+        {
+          "response_id": "rsp_00000000000000000001",
+          "name": "viscosity",
+          "display_name": "점도",
+          "unit": "cP",
+          "constraint_type": "continuous",
+          "min_value": 0.0,
+          "max_value": null,
+          "group_id": null
+        },
+        {
+          "response_id": "rsp_00000000000000000002",
+          "name": "adhesion",
+          "display_name": "밀착력",
+          "unit": "grade",
+          "constraint_type": "bounded",
+          "min_value": 0.0,
+          "max_value": 5.0,
+          "group_id": null
+        },
+        {
+          "response_id": "rsp_00000000000000000003",
+          "name": "haze",
+          "display_name": "헤이즈",
+          "unit": "%",
+          "constraint_type": "percentage_0_100",
+          "min_value": 0.0,
+          "max_value": 100.0,
+          "group_id": null
+        },
+        {
+          "response_id": "rsp_00000000000000000004",
+          "name": "cure_conversion",
+          "display_name": "경화 전환율",
+          "unit": "%",
+          "constraint_type": "percentage_0_100",
+          "min_value": 0.0,
+          "max_value": 100.0,
+          "group_id": null
+        },
+        {
+          "response_id": "rsp_00000000000000000005",
+          "name": "organic_phase",
+          "display_name": "유기상 비율",
+          "unit": "%",
+          "constraint_type": "sum_100_group",
+          "min_value": 0.0,
+          "max_value": 100.0,
+          "group_id": "cured_composition"
+        },
+        {
+          "response_id": "rsp_00000000000000000006",
+          "name": "inorganic_phase",
+          "display_name": "무기상 비율",
+          "unit": "%",
+          "constraint_type": "sum_100_group",
+          "min_value": 0.0,
+          "max_value": 100.0,
+          "group_id": "cured_composition"
+        },
+        {
+          "response_id": "rsp_00000000000000000007",
+          "name": "cost_index",
+          "display_name": "원가 지수",
+          "unit": "KRW/kg",
+          "constraint_type": "continuous",
+          "min_value": 0.0,
+          "max_value": null,
+          "group_id": null
+        }
+      ],
+      "preprocessing_config": {
+        "encoder": "one_hot",
+        "missing_policy": "drop",
+        "standardize": true,
+        "polynomial_degree": 2,
+        "random_seed": 42
+      },
+      "feature_stats": [
+        {
+          "column": "resin_ratio",
+          "mean": 46.42857142857143,
+          "std": 8.471641368884379,
+          "min_value": 35.0,
+          "max_value": 60.0
+        },
+        {
+          "column": "resin_ratio^2",
+          "mean": 2227.3809523809523,
+          "std": 803.0042089785012,
+          "min_value": 1225.0,
+          "max_value": 3600.0
+        },
+        {
+          "column": "additive_ratio",
+          "mean": 1.6904761904761905,
+          "std": 0.9382885950113349,
+          "min_value": 0.5,
+          "max_value": 3.0
+        },
+        {
+          "column": "additive_ratio^2",
+          "mean": 3.738095238095238,
+          "std": 3.299622264164158,
+          "min_value": 0.25,
+          "max_value": 9.0
+        },
+        {
+          "column": "cure_temp",
+          "mean": 118.57142857142857,
+          "std": 20.537008240807452,
+          "min_value": 90.0,
+          "max_value": 150.0
+        },
+        {
+          "column": "cure_temp^2",
+          "mean": 14480.952380952382,
+          "std": 4913.113555298334,
+          "min_value": 8100.0,
+          "max_value": 22500.0
+        },
+        {
+          "column": "substrate=PET",
+          "mean": 0.3333333333333333,
+          "std": 0.4714045207910316,
+          "min_value": 0.0,
+          "max_value": 1.0
+        },
+        {
+          "column": "substrate=PC",
+          "mean": 0.3333333333333333,
+          "std": 0.4714045207910316,
+          "min_value": 0.0,
+          "max_value": 1.0
+        },
+        {
+          "column": "substrate=GLASS",
+          "mean": 0.3333333333333333,
+          "std": 0.4714045207910316,
+          "min_value": 0.0,
+          "max_value": 1.0
+        },
+        {
+          "column": "additive_type=STD",
+          "mean": 1.0,
+          "std": 1.0,
+          "min_value": 1.0,
+          "max_value": 1.0
+        },
+        {
+          "column": "additive_type=LOW_HALO",
+          "mean": 0.0,
+          "std": 1.0,
+          "min_value": 0.0,
+          "max_value": 0.0
+        },
+        {
+          "column": "additive_type=HIGH_FLOW",
+          "mean": 0.0,
+          "std": 1.0,
+          "min_value": 0.0,
+          "max_value": 0.0
+        }
+      ],
+      "coefficients": {
+        "intercept": {
+          "rsp_00000000000000000001": 991.2666666666664,
+          "rsp_00000000000000000002": 3.1715283465613213,
+          "rsp_00000000000000000003": 2.630520535105362,
+          "rsp_00000000000000000004": 88.41721715442225,
+          "rsp_00000000000000000005": 61.79311744680704,
+          "rsp_00000000000000000006": 38.20688255319294,
+          "rsp_00000000000000000007": 4167.952380952379
+        },
+        "terms": [
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 97.42387574217074,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio^2",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": -8.012072568600529e-14,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 69.43335603083888,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio^2",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 7.506277476274218e-14,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": -23.617559476928523,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp^2",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": -2.885305266108804e-14,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 1.1313708498986697,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": -14.142135623730981,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 13.010764773832644,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.18989648119557673,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio^2",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": -0.011094882263080271,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": -0.14248536786107505,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio^2",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.011144862937023572,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.06099922050872595,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp^2",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.01008888580156955,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.005133967983538323,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": -0.07129035659909605,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.0661563886155586,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.745461957310177,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio^2",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": -0.02512519273712971,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.576565858302155,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio^2",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.004907536808683385,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.0005702095940473323,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp^2",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.00037513252931782067,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.024443977341471173,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": -0.3143290959674693,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.28988511862599925,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": -0.04045087242118099,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio^2",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 0.0400915804428256,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": -0.39489086910661425,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio^2",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": -0.0008383975766915037,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 1.5415006995187719,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp^2",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 0.000760003992406699,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": -0.0001980025330605441,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 0.0002709334600054085,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": -7.29309269318342e-05,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 1.0700891359207543,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio^2",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.7486508545366213,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": -1.6318874396129692,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio^2",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.027932242186291728,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 1.3295859439141642,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp^2",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": -1.220644386723451,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.04449133898788699,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": -0.47171985938174843,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.4272285203938691,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": -1.0700891359207245,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio^2",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": -0.7486508545366318,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 1.631887439613043,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio^2",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": -0.027932242186342823,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": -1.3295859439140136,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp^2",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 1.2206443867233003,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": -0.04449133898787433,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 0.4717198593817339,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": -0.42722852039384906,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 148.25372395547956,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio^2",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": -1.6315424750934092e-12,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 825.6939636099783,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio^2",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": -1.1339251100295241e-12,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 4.811430568685422e-12,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp^2",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": -4.73173505463161e-12,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 2.1998877636916694,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": -27.498597046143455,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 25.29870928245227,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 0.0,
+            "std_error": null
+          }
+        ],
+        "computed_at": "2026-12-12T13:45:54.445163Z"
+      },
+      "evaluation_metrics": {
+        "response_metrics": {
+          "rsp_00000000000000000001": {
+            "response_id": "rsp_00000000000000000001",
+            "r2": 1.0,
+            "rmse": 4.192563418333924e-13,
+            "mae": 3.1832314562052486e-13,
+            "mape": 3.6258353951058604e-14,
+            "n_train": 16,
+            "n_test": 5
+          },
+          "rsp_00000000000000000002": {
+            "response_id": "rsp_00000000000000000002",
+            "r2": 0.9990771958442319,
+            "rmse": 0.0028651816294456515,
+            "mae": 0.002445742648264737,
+            "mape": 0.07580797912933761,
+            "n_train": 16,
+            "n_test": 5
+          },
+          "rsp_00000000000000000003": {
+            "response_id": "rsp_00000000000000000003",
+            "r2": 0.9999257224249634,
+            "rmse": 0.006024138154218584,
+            "mae": 0.005503720580044336,
+            "mape": 0.27990199965763096,
+            "n_train": 16,
+            "n_test": 5
+          },
+          "rsp_00000000000000000004": {
+            "response_id": "rsp_00000000000000000004",
+            "r2": 0.9999727201858883,
+            "rmse": 0.009125263407925672,
+            "mae": 0.008836231114992188,
+            "mape": 0.010025539357406531,
+            "n_train": 16,
+            "n_test": 5
+          },
+          "rsp_00000000000000000005": {
+            "response_id": "rsp_00000000000000000005",
+            "r2": 0.9551066396937796,
+            "rmse": 0.3516747107010046,
+            "mae": 0.28258506308027903,
+            "mape": 0.44265365435503834,
+            "n_train": 16,
+            "n_test": 5
+          },
+          "rsp_00000000000000000006": {
+            "response_id": "rsp_00000000000000000006",
+            "r2": 0.9551066396937881,
+            "rmse": 0.35167471070097195,
+            "mae": 0.28258506308026626,
+            "mape": 0.7825733159841021,
+            "n_train": 16,
+            "n_test": 5
+          },
+          "rsp_00000000000000000007": {
+            "response_id": "rsp_00000000000000000007",
+            "r2": 1.0,
+            "rmse": 4.418309909484785e-12,
+            "mae": 4.0017766878008846e-12,
+            "mape": 1.1698605282230585e-13,
+            "n_train": 16,
+            "n_test": 5
+          }
+        },
+        "r2_macro": 0.987026988263236,
+        "rmse_macro": 0.10305200065691487,
+        "cv_folds": 3,
+        "cv_r2_mean": 0.9968864118932551,
+        "cv_rmse_mean": 0.0722565484679946,
+        "fold_scores": [
+          {
+            "fold": 0,
+            "train_size": 14,
+            "test_size": 7,
+            "r2": 0.9947848557573069,
+            "rmse": 0.08613506685521446
+          },
+          {
+            "fold": 1,
+            "train_size": 14,
+            "test_size": 7,
+            "r2": 0.9979616571836081,
+            "rmse": 0.07274483985665539
+          },
+          {
+            "fold": 2,
+            "train_size": 14,
+            "test_size": 7,
+            "r2": 0.9979127227388506,
+            "rmse": 0.05788973869211398
+          }
+        ],
+        "evaluated_at": "2026-12-12T13:45:54.445163Z",
+        "snapshot_id": "snp_00000000000000000001"
+      },
+      "promotion_decision": null,
+      "artifact_path": null,
+      "trained_at": "2026-12-12T13:45:54.445163Z",
+      "created_at": "2026-12-12T13:45:54.445163Z",
+      "updated_at": "2026-12-12T13:45:54.445163Z"
+    }
+  ],
+  "predictions": [
+    {
+      "prediction_id": "prd_00000000000000000001",
+      "project_id": "prj_00000000000000000001",
+      "model_version_id": "mdl_00000000000000000001",
+      "snapshot_id": "snp_00000000000000000001",
+      "combination_id": "cmb_8583b466ac6ee4aade4c",
+      "input_values": {
+        "fct_00000000000000000001": 35.0,
+        "fct_00000000000000000002": 0.5,
+        "fct_00000000000000000003": 90.0,
+        "fct_00000000000000000004": "lvl_00000000000000000001",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "predicted_values": {
+        "rsp_00000000000000000001": 807.000000000001,
+        "rsp_00000000000000000002": 3.009502997003,
+        "rsp_00000000000000000003": 0.9710276321616538,
+        "rsp_00000000000000000004": 86.77543075481235,
+        "rsp_00000000000000000005": 61.404161276867555,
+        "rsp_00000000000000000006": 38.59583872313258,
+        "rsp_00000000000000000007": 2925.000000000008
+      },
+      "out_of_domain_warning": null,
+      "constraint_violation": [],
+      "predicted_at": "2026-12-12T13:45:54.447911Z",
+      "batch_id": null
+    },
+    {
+      "prediction_id": "prd_00000000000000000002",
+      "project_id": "prj_00000000000000000001",
+      "model_version_id": "mdl_00000000000000000001",
+      "snapshot_id": "snp_00000000000000000001",
+      "combination_id": null,
+      "input_values": {
+        "fct_00000000000000000001": 72.0,
+        "fct_00000000000000000002": 1.75,
+        "fct_00000000000000000003": 120.0,
+        "fct_00000000000000000004": "lvl_00000000000000000001",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "predicted_values": {
+        "rsp_00000000000000000001": 1290.5000000000005,
+        "rsp_00000000000000000002": 3.716408924408924
+      },
+      "out_of_domain_warning": {
+        "is_out_of_domain": true,
+        "factor_ids": [
+          "fct_00000000000000000001"
+        ],
+        "max_relative_distance": 0.4,
+        "message": "resin_ratio=72.0 is outside [30.0, 60.0]"
+      },
+      "constraint_violation": [],
+      "predicted_at": "2026-12-12T13:45:54.448165Z",
+      "batch_id": null
+    }
+  ],
+  "update_jobs": [
+    {
+      "job_id": "job_00000000000000000001",
+      "project_id": "prj_00000000000000000001",
+      "trigger_type": "manual",
+      "strategy": "full_retrain",
+      "status": "SUCCEEDED",
+      "requested_by": "PO",
+      "requested_at": "2026-12-01T13:00:00Z",
+      "started_at": "2026-12-01T13:10:00Z",
+      "finished_at": "2026-12-01T14:00:00Z",
+      "base_model_version_id": null,
+      "snapshot_id": "snp_00000000000000000001",
+      "candidate_model_id": "mdl_00000000000000000001",
+      "auto_promote": true,
+      "progress": 100.0,
+      "steps": [
+        {
+          "step": "train_candidate",
+          "status": "SUCCEEDED",
+          "started_at": "2026-12-01T13:10:00Z",
+          "finished_at": "2026-12-01T13:40:00Z",
+          "message": "v1 trained",
+          "detail": {}
+        },
+        {
+          "step": "promote",
+          "status": "SUCCEEDED",
+          "started_at": "2026-12-01T13:50:00Z",
+          "finished_at": "2026-12-01T14:00:00Z",
+          "message": "v1 promoted to ACTIVE",
+          "detail": {}
+        }
+      ],
+      "error": null,
+      "notes": ""
+    },
+    {
+      "job_id": "job_00000000000000000002",
+      "project_id": "prj_00000000000000000001",
+      "trigger_type": "data_threshold",
+      "strategy": "challenger",
+      "status": "SUCCEEDED",
+      "requested_by": "adaptive-engine",
+      "requested_at": "2026-12-01T15:00:00Z",
+      "started_at": "2026-12-01T15:05:00Z",
+      "finished_at": "2026-12-01T16:00:00Z",
+      "base_model_version_id": "mdl_00000000000000000001",
+      "snapshot_id": "snp_00000000000000000001",
+      "candidate_model_id": "mdl_00000000000000000002",
+      "auto_promote": false,
+      "progress": 100.0,
+      "steps": [
+        {
+          "step": "train_candidate",
+          "status": "SUCCEEDED",
+          "started_at": "2026-12-01T15:05:00Z",
+          "finished_at": "2026-12-01T15:40:00Z",
+          "message": "v2 trained",
+          "detail": {}
+        },
+        {
+          "step": "compare_models",
+          "status": "SUCCEEDED",
+          "started_at": "2026-12-01T15:40:00Z",
+          "finished_at": "2026-12-01T16:00:00Z",
+          "message": "compare against v1",
+          "detail": {}
+        }
+      ],
+      "error": null,
+      "notes": "2차 다항 후보 생성, 승격 보류"
+    },
+    {
+      "job_id": "job_00000000000000000003",
+      "project_id": "prj_00000000000000000001",
+      "trigger_type": "scheduled",
+      "strategy": "full_retrain",
+      "status": "QUEUED",
+      "requested_by": "scheduler",
+      "requested_at": "2026-12-01T17:00:00Z",
+      "started_at": null,
+      "finished_at": null,
+      "base_model_version_id": "mdl_00000000000000000001",
+      "snapshot_id": null,
+      "candidate_model_id": null,
+      "auto_promote": false,
+      "progress": 0.0,
+      "steps": [],
+      "error": null,
+      "notes": "주간 재학습 대기"
+    }
+  ]
+}
