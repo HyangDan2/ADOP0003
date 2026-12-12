@@ -52,4 +52,4 @@ VITE_USE_FIXTURES=true npm run dev
 ## 참고
 
 - `docs/architecture/DATA_FORMAT.md` — import/export UI
-- `docs/collaboration/subagent-d/` — 송신함
+- `docs/collaboration/pickle/` — WO-0004 관련 메시지는 Pickle 송신함에 등록합니다(프로토콜 v1.0)
