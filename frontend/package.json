@@ -1,14 +1,11 @@
 {
   "name": "adop0003-frontend",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
-  "description": "ADOP0003 AMRE — contract-locked React/Vite shell (WO-0004 workspace)",
+  "description": "ADOP0003 AMRE — Manufacturing AX Workbench (WO-0004)",
   "scripts": {
-    "sync:fixtures": "node scripts/sync-fixtures.mjs",
-    "predev": "npm run sync:fixtures",
     "dev": "vite",
-    "prebuild": "npm run sync:fixtures",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4175 --strictPort",
     "test": "vitest run",
@@ -19,6 +16,9 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.0",
+    "@testing-library/react": "^16.1.0",
+    "@testing-library/user-event": "^14.5.2",
     "@types/node": "^22.13.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
