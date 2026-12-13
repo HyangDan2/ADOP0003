@@ -69,11 +69,21 @@ R1.0은 **네 영역이 동시에 개발을 시작할 수 있는 최소 계약**
 8. **식별자**: `<prefix>_<20 hex>` 정규식. 그 외 형식은 422.
 9. **숫자·시각**: timestamp는 timezone-aware UTC ISO-8601. 결측은 `null`.
 10. **필드 추가 금지**: `extra="forbid"` — 알 수 없는 필드는 422.
+11. **모델 범위·특성 설정**(`ADOP0003-PO-GATE-A-CLARIFY-002` / `-REV01`): R1.0 지원
+    알고리즘은 `ols`, `ridge`, `lasso` 정확히 세 가지이며 나머지 값은 422다. 다항항과
+    교호작용은 알고리즘이 아니라 사용자 선택형 입력 특성이다 — `polynomial_degree` 기본값
+    1(1차항), 2는 연속형 인자의 2차항 명시 선택, `include_interactions`는 독립 옵션.
+    선택된 설정은 `ModelVersion.preprocessing_config`에 기록되고 학습·예측에 동일하게 적용된다.
+12. **1차/2차 비교**: 동일한 미관측 배합 검증 분할·동일 오차 지표를 쓰고, 반복 측정은
+    배합 ID(`combination_id`)로 묶어 학습/검증에 동시에 들어가지 않으며, 전처리는 학습
+    분할에만 적합한다. 2차는 검증 오차를 줄였을 때만 채택하고, 아니면 1차 유지 사유를
+    `ModelVersion.degree_comparison`(`DegreeComparison`)에 기록한다. 오차 임계값은 계약에서
+    임의 확정하지 않는다.
 
 ## 5. 계약 검증 (완료 증빙)
 
 ```
-python3 -m pytest tests/contracts -q      → 136 passed
+python3 -m pytest tests/contracts -q      → 153 passed
 cd frontend && npm run test               → 7 passed
 cd frontend && npm run build              → tsc + vite build OK
 python3 scripts/contract_manifest.py --check
@@ -88,7 +98,7 @@ python3 scripts/contract_manifest.py --check
 | `test_openapi.py` | 3.1.0, 57 operation, 고유 operationId, ErrorResponse 422, 외부 URL·$ref 금지, spec 최신성 |
 | `test_fixtures.py` | 픽스처 엔티티 유효성, snapshot hash 재계산, PREDICTED 분리, 데이터 검증 clean |
 | `test_api_contract.py` | 에러 봉투, provenance API, dataset round-trip, 모델/적응 흐름 |
-| `test_model_scope.py` | R1.0 모델 범위 — 트리 앙상블 미포함(DTO/enum/OpenAPI/프론트 미러/API 422), `impurity` 422 |
+| `test_model_scope.py` | R1.0 모델 범위 — 허용 알고리즘 3종(DTO/enum/OpenAPI/프론트 미러), 비지원 4종 API 422, 1차 기본·2차 선택·교호작용 설정의 계약/모델 기록 반영과 예측 재현, 1차/2차 비교 기록 규칙, `impurity` 422 |
 | `frontend/tests/contract.test.ts` | 프론트 enum ↔ OpenAPI enum 동등성, 외부 리소스 금지 |
 
 ## 6. 변경 절차 (break-glass 포함)
@@ -110,14 +120,18 @@ mock 동작에 맞추어 계약을 바꾸는 것.
 | --- | --- | --- | --- |
 | R1.0 | 2026-12-12 | 최초 동결 — Entity/DTO/Protocol/OpenAPI/Fixture | PO |
 | R1.0 | 2026-12-12 | Gate A 범위 교정 — `random_forest`·`gradient_boosting`을 R1.0 모델 범위에서 제외, 모델 기준을 WO-0002 R02(OLS/MLR, Ridge, Lasso)로 정렬 (`ADOP0003-PO-GATE-A-CLARIFY-001`) | Acting PO |
+| R1.0 | 2026-12-13 | Gate A 모델 계약 최종 교정 — `AlgorithmName`을 `ols`·`ridge`·`lasso` 3값으로 축소하고 `elastic_net`·`polynomial` 입력을 422로 처리. 다항항(기본 1차·2차 선택)·교호작용을 `PreprocessingRequestInput`/`PreprocessingConfig`의 독립 입력 옵션으로 보존하고 모델 기록에 반영. `DegreeComparison`(동일 배합 그룹 분할·동일 지표·2차 개선 시에만 채택·유지 사유) 계약 추가. 픽스처 모델 `v2`를 지원 알고리즘(`ols`) + 명시적 2차항 설정으로 이전(데이터 무변경). (`ADOP0003-PO-GATE-A-CLARIFY-002` / `-REV01`) | Acting PO |
 
 ## 8. 알려진 mock 한계 (계약 아님)
 
 `backend/api/mock/`은 계약 검증용 참조 구현이며 제품 품질이 아닙니다.
 
-- 회귀는 표준화 최소제곱(다항 차수 지원)만 사용합니다. R1.0 모델 범위는 OLS/다중선형회귀(`ols`),
-  Ridge, Lasso이며 트리 앙상블(`random_forest`/`gradient_boosting`)은 계약에 포함되지 않습니다
-  (`ADOP0003-PO-GATE-A-CLARIFY-001`).
+- 회귀는 표준화 최소제곱만 사용합니다(다항 차수·연속형 교호작용 지원). R1.0 모델 범위는
+  OLS/다중선형회귀(`ols`), Ridge, Lasso 세 가지이며 다른 알고리즘 입력은 422입니다
+  (`ADOP0003-PO-GATE-A-CLARIFY-002` / `-REV01`).
+- mock은 사용자가 선택한 차수를 그대로 기록하고 1차/2차 비교 수치를 산출하지 않습니다
+  (`degree_comparison`은 `null`). 비교·채택 규칙의 실제 수치 산출은 통합 엔진(Gate B)이
+  동일 배합 그룹 분할로 수행합니다.
 - 업데이트 작업은 동기 실행입니다(WO-0003는 워커 큐로 대체 가능).
 - 저장소는 메모리이며 재시작 시 픽스처로 초기화됩니다.
 - `sum_100_group` 검증은 ACTUAL 전체가 있는 경우에만 합을 판정합니다.

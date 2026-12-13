@@ -474,10 +474,19 @@ class SnapshotRestoreResult(ContractModel):
 
 
 class PreprocessingRequestInput(ContractModel):
+    """User-selected feature transformation (WO-0002 R01, REV.01 §1).
+
+    ``polynomial_degree`` is 1 (1차항) by default; selecting 2 requests the
+    연속형 인자의 2차항. ``include_interactions`` is an independent option for
+    pairwise interaction terms between continuous factors. The accepted settings
+    are stored on the model version and replayed identically for prediction.
+    """
+
     encoder: PreprocessingEncoder = PreprocessingEncoder.ONE_HOT
     missing_policy: Literal["drop", "impute_mean", "impute_median"] = "drop"
     standardize: bool = True
-    polynomial_degree: int | None = Field(default=None, ge=1, le=4)
+    polynomial_degree: int = Field(default=1, ge=1, le=4)
+    include_interactions: bool = False
     random_seed: int = Field(default=42, ge=0, le=2**31 - 1)
 
 

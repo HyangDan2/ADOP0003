@@ -51,8 +51,6 @@ export const AlgorithmName = {
   OLS: 'ols',
   RIDGE: 'ridge',
   LASSO: 'lasso',
-  ELASTIC_NET: 'elastic_net',
-  POLYNOMIAL: 'polynomial',
 } as const;
 export type AlgorithmName = (typeof AlgorithmName)[keyof typeof AlgorithmName];
 
@@ -84,6 +82,19 @@ export const MetricName = {
   MAPE: 'mape',
 } as const;
 export type MetricName = (typeof MetricName)[keyof typeof MetricName];
+
+export const ValidationSplitMethod = {
+  GROUP_BY_FORMULATION: 'group_by_formulation',
+} as const;
+export type ValidationSplitMethod =
+  (typeof ValidationSplitMethod)[keyof typeof ValidationSplitMethod];
+
+export const PolynomialDegreeDecision = {
+  ADOPTED: 'adopted',
+  RETAINED: 'retained',
+} as const;
+export type PolynomialDegreeDecision =
+  (typeof PolynomialDegreeDecision)[keyof typeof PolynomialDegreeDecision];
 
 export const ImpactStrategy = {
   MAIN_EFFECT: 'main_effect',
@@ -329,6 +340,27 @@ export interface EvaluationMetrics {
   snapshot_id: string | null;
 }
 
+export interface PreprocessingConfig {
+  encoder: PreprocessingEncoder;
+  missing_policy: 'drop' | 'impute_mean' | 'impute_median';
+  standardize: boolean;
+  /** 1 = 1차항(기본), 2 = 연속형 인자의 2차항 */
+  polynomial_degree: number;
+  include_interactions: boolean;
+  random_seed: number;
+}
+
+export interface DegreeComparison {
+  metric: MetricName;
+  split_method: ValidationSplitMethod;
+  formulation_key: string;
+  compared_degrees: number[];
+  validation_error: Record<string, number | null>;
+  selected_degree: number;
+  decision: PolynomialDegreeDecision;
+  reason: string;
+}
+
 export interface ModelVersion {
   model_version_id: string;
   project_id: string;
@@ -337,7 +369,8 @@ export interface ModelVersion {
   parent_model_version_id: string | null;
   snapshot_id: string | null;
   algorithm: AlgorithmName;
-  preprocessing_config: Record<string, unknown>;
+  preprocessing_config: PreprocessingConfig;
+  degree_comparison: DegreeComparison | null;
   evaluation_metrics: EvaluationMetrics | null;
   artifact_path: string | null;
   trained_at: string | null;

@@ -29,6 +29,8 @@ const ENUMS: Record<string, readonly string[]> = {
   ImportanceMethod: Object.values(contract.ImportanceMethod),
   GenerationStrategy: Object.values(contract.GenerationStrategy),
   MetricName: Object.values(contract.MetricName),
+  ValidationSplitMethod: Object.values(contract.ValidationSplitMethod),
+  PolynomialDegreeDecision: Object.values(contract.PolynomialDegreeDecision),
   ImpactStrategy: Object.values(contract.ImpactStrategy),
   UpdateTriggerType: Object.values(contract.UpdateTriggerType),
   UpdateStrategy: Object.values(contract.UpdateStrategy),

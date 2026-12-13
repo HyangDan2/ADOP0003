@@ -62,18 +62,22 @@ class ModelLifecycleStatus(ContractEnum):
 
 
 class AlgorithmName(ContractEnum):
-    """Algorithms frozen for R1.0 (WO-0002 may implement them in any order).
+    """Algorithms supported in R1.0 — exactly three (WO-0002 R02).
 
-    R1.0 model scope is the linear family of WO-0002 R02: ``ols`` (ordinary least
-    squares / multiple linear regression), ``ridge`` and ``lasso``. Tree-ensemble
-    algorithms are outside the R1.0 contract (``ADOP0003-PO-GATE-A-CLARIFY-001``).
+    R1.0 model scope is the linear family: ``ols`` (ordinary least squares /
+    multiple linear regression), ``ridge`` and ``lasso``. Only these three values
+    are accepted; any other value is a request validation error (HTTP 422).
+
+    ``elastic_net`` is not a separate R1.0 algorithm, and polynomial regression is
+    not an algorithm at all: it is a user-selected feature transformation carried
+    by ``PreprocessingRequestInput.polynomial_degree`` (default 1 = 1차항).
+    Tree ensembles are outside the R1.0 contract. (``ADOP0003-PO-GATE-A-CLARIFY-002``
+    / ``...-REV01``)
     """
 
     OLS = "ols"
     RIDGE = "ridge"
     LASSO = "lasso"
-    ELASTIC_NET = "elastic_net"
-    POLYNOMIAL = "polynomial"
 
 
 class PreprocessingEncoder(ContractEnum):
@@ -91,6 +95,19 @@ class ImportanceMethod(ContractEnum):
     COEFFICIENT = "coefficient"
     PERMUTATION = "permutation"
     IMPURITY = "impurity"
+
+
+class ValidationSplitMethod(ContractEnum):
+    """How a 1차/2차 comparison builds its single validation split (REV.01 §2)."""
+
+    GROUP_BY_FORMULATION = "group_by_formulation"
+
+
+class PolynomialDegreeDecision(ContractEnum):
+    """Outcome of the 1차 vs 2차 comparison recorded on the model version."""
+
+    ADOPTED = "adopted"
+    RETAINED = "retained"
 
 
 class MetricName(ContractEnum):

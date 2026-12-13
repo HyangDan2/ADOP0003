@@ -1,19 +1,19 @@
 {
-  "aggregate_sha256": "153ad1f0eb2d538eaabaf7edc6cfad4d3b96dfc45eabe2629028b54906b01b59",
+  "aggregate_sha256": "39727bd6c7390f6acfb50e04807ee83c40e66d745a10775c0ee9ed4edf26e5b2",
   "contract_version": "R1.0",
   "files": {
     "backend/core/contracts/__init__.py": "cef902c51926dd4d0cf30819fa9a1f9c384a4721e25b3088e5b5be42095abd3b",
     "backend/core/contracts/base.py": "222f3d73bf7ba258fcdf442f564be58f79391739de8cb1c0c038beb9f0a88ccf",
-    "backend/core/contracts/dto.py": "6e9fafb3a5cafece5bbbc87f146fa91e7c83cfebbcb00c072567552b5e203573",
-    "backend/core/contracts/entities.py": "56886a43a7478be7f5963a18f594dfa8a1f8d71c904fb6f383938f97b083b7d7",
-    "backend/core/contracts/enums.py": "b0329b058d069240e6310139ba64c2db9efe1966d72e58c15a262a9220599b40",
+    "backend/core/contracts/dto.py": "64052290feef9d528e962d04c40bf5c1b38795502193a21dba542a86bfae4ce7",
+    "backend/core/contracts/entities.py": "2685c3683474d7437a4bcf094930824ef589620a6a5a965a01aab96cae7124a0",
+    "backend/core/contracts/enums.py": "2eb921aeb12abefb3df947cb4d36552951094a028fd4349a61a70e4b3972a7af",
     "backend/core/contracts/errors.py": "b98e2efd38a51b4c264a02e7dbb42cd957eb4e519cc395b42d1659cccc47507d",
     "backend/core/contracts/ids.py": "3ea1ee586285a1f51b1b20ae96777eab5f8e1c77726e1a9aabac12d88732cdba",
     "backend/core/contracts/openapi.py": "8e448ea2a6bfc7c09cc1511a2b32e00ed6a070aa37db4f9a84485d98852b6512",
     "backend/core/contracts/protocols.py": "5b66c58d832294bda6102eb0dc960a23b04f328801ff44a0640b87d2fddaa0af",
     "backend/core/contracts/version.py": "222ad660643983dd5380e428b16aa3bd12567189198ae9fc0f830be0b12863a1",
-    "docs/architecture/API_SPEC.json": "f004ac498b764f33caab6c4cf17e2c73434f33496a7f7c9112187c9d27d8f110",
-    "samples/mock_fixtures/fixtures.json": "00e018d94aad3b72bafe5cbc2e70ac387a4ea973ae41f44d4926813bace9ff0c"
+    "docs/architecture/API_SPEC.json": "f10e483016fd789e008d2f8e7695d0b0cbd3ebf9c94f856c43bdc827cb7c1797",
+    "samples/mock_fixtures/fixtures.json": "74c53c79aca7d9b89d943826aab4d4083041781d4ce374639e9175912c55e6c8"
   },
   "openapi_version": "3.1.0",
   "schema_version": "1.0.0"

@@ -8,7 +8,8 @@ Protocol: `RegressionEngineProtocol` (12 methods)
 `DatasetSnapshot`/현재 데이터에서 모델을 적합하고, 예측·평가·계수·중요도·직렬화를 제공합니다.
 
 - `fit_model`: response_ids, algorithm, preprocessing(encoder, missing_policy, standardize,
-  polynomial_degree, random_seed), test_size, cv_folds, hyperparameters, parent model, snapshot
+  polynomial_degree(기본 1), include_interactions, random_seed), test_size, cv_folds,
+  hyperparameters, parent model, snapshot
 - `predict` / `batch_predict`: combination 또는 ad-hoc factor_values, out-of-domain 경고,
   constraint violation 계산
 - `evaluate_model`: per-response R²/RMSE/MAE/MAPE, macro, fold scores, out-of-domain rate
@@ -31,10 +32,18 @@ Protocol: `RegressionEngineProtocol` (12 methods)
 2. `samples/mock_fixtures`에서 v1/v2를 재현할 수 있고, `evaluate_model`이 NaN 없이 동작.
 3. `serialize_model` → `deserialize_model` round-trip에서 예측값이 동일.
 4. out-of-domain(범위 밖/미지 level)과 constraint violation이 기록됨.
-5. 동결된 알고리즘 enum 5종(`ols`, `ridge`, `lasso`, `elastic_net`, `polynomial`)의 이름과
-   hyperparameter 계약 유지. R1.0 모델 기준은 본 WO R02의 OLS/다중선형회귀, Ridge, Lasso이며
-   트리 앙상블(`random_forest`/`gradient_boosting`)은 R1.0 계약에 없다
-   (`ADOP0003-PO-GATE-A-CLARIFY-001`).
+5. R1.0 지원 알고리즘은 `ols`, `ridge`, `lasso` **정확히 세 가지**입니다. 그 외 입력
+   (`elastic_net`, `polynomial`, `random_forest`, `gradient_boosting`)은 요청 검증 422입니다.
+6. 다항항·교호작용은 알고리즘이 아니라 **사용자 선택형 입력 특성**입니다. `polynomial_degree`
+   기본값은 1(1차항)이고, 사용자가 2(연속형 인자의 2차항)를 명시 선택할 수 있습니다.
+   `include_interactions`는 연속형 인자 간 교호작용을 켜는 독립 옵션입니다. 선택값은
+   `ModelVersion.preprocessing_config`에 기록되고 학습·예측에 동일하게 적용됩니다.
+7. 1차/2차 비교는 **동일한 미관측 배합 검증 분할**과 **동일한 오차 지표**로 수행합니다.
+   같은 배합의 반복 측정은 배합 ID(`combination_id`)로 묶어 학습/검증에 동시에 들어가지
+   않게 하고, 전처리는 학습 분할에만 적합합니다. 2차는 검증 오차를 줄였을 때만 채택하며,
+   그렇지 않거나 검증 데이터가 부족하면 1차를 유지하고 사유를 `DegreeComparison`에 기록합니다.
+   현업 판정 기준·오차 임계값은 계약에서 임의 확정하지 않습니다.
+   (`ADOP0003-PO-GATE-A-CLARIFY-002` / `-REV01`)
 
 ## 참고
 

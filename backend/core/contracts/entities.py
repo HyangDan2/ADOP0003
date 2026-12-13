@@ -30,12 +30,15 @@ from .enums import (
     FactorType,
     JobStatus,
     JobStep,
+    MetricName,
     ModelLifecycleStatus,
+    PolynomialDegreeDecision,
     PreprocessingEncoder,
     PromotionDecisionType,
     StepStatus,
     UpdateStrategy,
     UpdateTriggerType,
+    ValidationSplitMethod,
 )
 from .errors import InvalidStateTransitionError
 from .ids import ID_REGEX
@@ -496,11 +499,68 @@ class ResponseSchemaEntry(ImmutableModel):
 
 
 class PreprocessingConfig(ImmutableModel):
+    """Feature configuration stored on the model version (WO-0002 R01).
+
+    ``polynomial_degree`` is 1 (1차항) by default; the user may explicitly select
+    2 (연속형 인자의 2차항). ``include_interactions`` is an independent input
+    option that adds pairwise interaction terms between continuous factors. The
+    recorded settings are replayed unchanged for prediction.
+    """
+
     encoder: PreprocessingEncoder = PreprocessingEncoder.ONE_HOT
     missing_policy: str = "drop"
     standardize: bool = True
-    polynomial_degree: int | None = Field(default=None, ge=1, le=4)
+    polynomial_degree: int = Field(default=1, ge=1, le=4)
+    include_interactions: bool = False
     random_seed: int = 42
+
+
+class DegreeComparison(ImmutableModel):
+    """1차 vs 2차 comparison recorded on a model version (REV.01 §2).
+
+    Both degrees are scored on the *same* validation split: whole formulations
+    (``combination_id``) are assigned to train or validation by group, so repeated
+    measurements of one formulation never sit on both sides. Preprocessing is
+    fitted on the train split only, and both degrees use ``metric``.
+    Degree 2 is adopted only when its validation error is strictly lower;
+    otherwise degree 1 stays selected and ``reason`` records why. Domain-specific
+    error thresholds are not part of this contract.
+    """
+
+    metric: MetricName = MetricName.RMSE
+    split_method: ValidationSplitMethod = ValidationSplitMethod.GROUP_BY_FORMULATION
+    formulation_key: str = "combination_id"
+    compared_degrees: list[int] = Field(default_factory=lambda: [1, 2], min_length=2)
+    validation_error: dict[str, float | None] = Field(default_factory=dict)
+    selected_degree: int = Field(default=1, ge=1, le=4)
+    decision: PolynomialDegreeDecision = PolynomialDegreeDecision.RETAINED
+    reason: str = ""
+
+    @model_validator(mode="after")
+    def _comparison_shape(self) -> "DegreeComparison":
+        if sorted(self.compared_degrees) != [1, 2]:
+            raise ValueError("a degree comparison compares degree 1 and degree 2")
+        if self.selected_degree not in self.compared_degrees:
+            raise ValueError("selected_degree must be one of compared_degrees")
+        if set(self.validation_error) - {str(degree) for degree in self.compared_degrees}:
+            raise ValueError("validation_error keys must be the compared degrees")
+        first = self.validation_error.get("1")
+        second = self.validation_error.get("2")
+        if self.decision is PolynomialDegreeDecision.ADOPTED:
+            if self.selected_degree != 2:
+                raise ValueError("adopting degree 2 requires selected_degree 2")
+            if first is None or second is None:
+                raise ValueError(
+                    "adopting degree 2 requires the validation error of both degrees"
+                )
+            if not second < first:
+                raise ValueError("degree 2 is adopted only when it lowers the validation error")
+        else:
+            if self.selected_degree != 1:
+                raise ValueError("retaining degree 1 keeps selected_degree 1")
+            if not self.reason:
+                raise ValueError("retaining degree 1 requires the reason")
+        return self
 
 
 class CoefficientTerm(ImmutableModel):
@@ -604,6 +664,7 @@ class ModelVersion(EntityModel):
     feature_schema: list[FeatureSchemaEntry] = Field(default_factory=list)
     response_schema: list[ResponseSchemaEntry] = Field(default_factory=list)
     preprocessing_config: PreprocessingConfig = Field(default_factory=PreprocessingConfig)
+    degree_comparison: DegreeComparison | None = None
     feature_stats: list[FeatureStat] = Field(default_factory=list)
     coefficients: ModelCoefficients | None = None
     evaluation_metrics: EvaluationMetrics | None = None

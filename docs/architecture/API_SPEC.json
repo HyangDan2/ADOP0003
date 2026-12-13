@@ -2,13 +2,11 @@
   "components": {
     "schemas": {
       "AlgorithmName": {
-        "description": "Algorithms frozen for R1.0 (WO-0002 may implement them in any order).\n\nR1.0 model scope is the linear family of WO-0002 R02: ``ols`` (ordinary least\nsquares / multiple linear regression), ``ridge`` and ``lasso``. Tree-ensemble\nalgorithms are outside the R1.0 contract (``ADOP0003-PO-GATE-A-CLARIFY-001``).",
+        "description": "Algorithms supported in R1.0 — exactly three (WO-0002 R02).\n\nR1.0 model scope is the linear family: ``ols`` (ordinary least squares /\nmultiple linear regression), ``ridge`` and ``lasso``. Only these three values\nare accepted; any other value is a request validation error (HTTP 422).\n\n``elastic_net`` is not a separate R1.0 algorithm, and polynomial regression is\nnot an algorithm at all: it is a user-selected feature transformation carried\nby ``PreprocessingRequestInput.polynomial_degree`` (default 1 = 1차항).\nTree ensembles are outside the R1.0 contract. (``ADOP0003-PO-GATE-A-CLARIFY-002``\n/ ``...-REV01``)",
         "enum": [
           "ols",
           "ridge",
-          "lasso",
-          "elastic_net",
-          "polynomial"
+          "lasso"
         ],
         "title": "AlgorithmName",
         "type": "string"
@@ -912,6 +910,65 @@
           "coverage"
         ],
         "title": "DatasetValidationReport",
+        "type": "object"
+      },
+      "DegreeComparison": {
+        "additionalProperties": false,
+        "description": "1차 vs 2차 comparison recorded on a model version (REV.01 §2).\n\nBoth degrees are scored on the *same* validation split: whole formulations\n(``combination_id``) are assigned to train or validation by group, so repeated\nmeasurements of one formulation never sit on both sides. Preprocessing is\nfitted on the train split only, and both degrees use ``metric``.\nDegree 2 is adopted only when its validation error is strictly lower;\notherwise degree 1 stays selected and ``reason`` records why. Domain-specific\nerror thresholds are not part of this contract.",
+        "properties": {
+          "compared_degrees": {
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 2,
+            "title": "Compared Degrees",
+            "type": "array"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/PolynomialDegreeDecision",
+            "default": "retained"
+          },
+          "formulation_key": {
+            "default": "combination_id",
+            "title": "Formulation Key",
+            "type": "string"
+          },
+          "metric": {
+            "$ref": "#/components/schemas/MetricName",
+            "default": "rmse"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "selected_degree": {
+            "default": 1,
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Selected Degree",
+            "type": "integer"
+          },
+          "split_method": {
+            "$ref": "#/components/schemas/ValidationSplitMethod",
+            "default": "group_by_formulation"
+          },
+          "validation_error": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Validation Error",
+            "type": "object"
+          }
+        },
+        "title": "DegreeComparison",
         "type": "object"
       },
       "ErrorCode": {
@@ -2736,6 +2793,16 @@
             "title": "Created At",
             "type": "string"
           },
+          "degree_comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DegreeComparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "evaluation_metrics": {
             "anyOf": [
               {
@@ -3104,6 +3171,15 @@
         "title": "Page[ProjectSummary]",
         "type": "object"
       },
+      "PolynomialDegreeDecision": {
+        "description": "Outcome of the 1차 vs 2차 comparison recorded on the model version.",
+        "enum": [
+          "adopted",
+          "retained"
+        ],
+        "title": "PolynomialDegreeDecision",
+        "type": "string"
+      },
       "PredictRequest": {
         "additionalProperties": false,
         "description": "Predict for a stored combination, or for ad-hoc factor values.",
@@ -3332,10 +3408,16 @@
       },
       "PreprocessingConfig": {
         "additionalProperties": false,
+        "description": "Feature configuration stored on the model version (WO-0002 R01).\n\n``polynomial_degree`` is 1 (1차항) by default; the user may explicitly select\n2 (연속형 인자의 2차항). ``include_interactions`` is an independent input\noption that adds pairwise interaction terms between continuous factors. The\nrecorded settings are replayed unchanged for prediction.",
         "properties": {
           "encoder": {
             "$ref": "#/components/schemas/PreprocessingEncoder",
             "default": "one_hot"
+          },
+          "include_interactions": {
+            "default": false,
+            "title": "Include Interactions",
+            "type": "boolean"
           },
           "missing_policy": {
             "default": "drop",
@@ -3343,17 +3425,11 @@
             "type": "string"
           },
           "polynomial_degree": {
-            "anyOf": [
-              {
-                "maximum": 4.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Polynomial Degree"
+            "default": 1,
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Polynomial Degree",
+            "type": "integer"
           },
           "random_seed": {
             "default": 42,
@@ -3379,10 +3455,16 @@
       },
       "PreprocessingRequestInput": {
         "additionalProperties": false,
+        "description": "User-selected feature transformation (WO-0002 R01, REV.01 §1).\n\n``polynomial_degree`` is 1 (1차항) by default; selecting 2 requests the\n연속형 인자의 2차항. ``include_interactions`` is an independent option for\npairwise interaction terms between continuous factors. The accepted settings\nare stored on the model version and replayed identically for prediction.",
         "properties": {
           "encoder": {
             "$ref": "#/components/schemas/PreprocessingEncoder",
             "default": "one_hot"
+          },
+          "include_interactions": {
+            "default": false,
+            "title": "Include Interactions",
+            "type": "boolean"
           },
           "missing_policy": {
             "default": "drop",
@@ -3395,17 +3477,11 @@
             "type": "string"
           },
           "polynomial_degree": {
-            "anyOf": [
-              {
-                "maximum": 4.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Polynomial Degree"
+            "default": 1,
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Polynomial Degree",
+            "type": "integer"
           },
           "random_seed": {
             "default": 42,
@@ -4841,6 +4917,14 @@
           "info"
         ],
         "title": "ValidationSeverity",
+        "type": "string"
+      },
+      "ValidationSplitMethod": {
+        "description": "How a 1차/2차 comparison builds its single validation split (REV.01 §2).",
+        "enum": [
+          "group_by_formulation"
+        ],
+        "title": "ValidationSplitMethod",
         "type": "string"
       },
       "WeightDeltaEntry": {

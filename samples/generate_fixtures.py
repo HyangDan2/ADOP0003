@@ -554,13 +554,15 @@ def main() -> None:
             snapshot_id=SNAPSHOT_1,
             test_size=0.25,
             cv_folds=3,
-            preprocessing=PreprocessingRequestInput(polynomial_degree=None),
+            preprocessing=PreprocessingRequestInput(polynomial_degree=1),
         ),
     )
+    # 기존 다항 예제 유지: 별도 `polynomial` 알고리즘이 아니라 지원 알고리즘(ols) +
+    # 명시적 2차항 설정으로 옮겼다. 원본 데이터·검증 의도(2차항 후보 모델)는 동일하다.
     model_v2 = regression.fit_model(
         PROJECT_ID,
         FitModelRequest(
-            algorithm="polynomial",
+            algorithm="ols",
             response_ids=response_ids,
             snapshot_id=SNAPSHOT_1,
             parent_model_version_id=model_v1.model_version_id,
@@ -824,7 +826,7 @@ def main() -> None:
 - 배합 24개 중 1개는 `excluded`(설비 점검), 2개는 전 항목 `MISSING`
 - 4개 배합은 `repeats` 3회 측정, `value`는 반복 평균
 - 2개 배합·2개 응답에 `PREDICTED` 측정이 함께 존재 — **ACTUAL과 절대 혼입되지 않음**
-- 모델 `v1`(ACTIVE, OLS) / `v2`(CANDIDATE, polynomial degree 2), 스냅샷 `snp_...0001`
+- 모델 `v1`(ACTIVE, OLS, 1차항) / `v2`(CANDIDATE, OLS + 2차항), 스냅샷 `snp_...0001`
 - 예측 `prd_...0001`(정상) / `prd_...0002`(설계 영역 밖 경고 포함)
 
 ## 주의

@@ -185,6 +185,7 @@ class MockAdaptiveEngine:
                     missing_policy=base.preprocessing_config.missing_policy,
                     standardize=base.preprocessing_config.standardize,
                     polynomial_degree=base.preprocessing_config.polynomial_degree,
+                    include_interactions=base.preprocessing_config.include_interactions,
                     random_seed=base.preprocessing_config.random_seed,
                 )
                 if base

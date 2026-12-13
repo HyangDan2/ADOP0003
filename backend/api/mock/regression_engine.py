@@ -87,6 +87,23 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def interaction_columns(
+    schema: Sequence[FeatureSchemaEntry],
+) -> list[tuple[str, str, str]]:
+    """Pairwise interaction terms between continuous factors (WO-0002 R01).
+
+    Returns ``(column, first_factor, second_factor)`` in schema order so training
+    and prediction build exactly the same design columns.
+    """
+
+    continuous = [entry.name for entry in schema if entry.factor_type is FactorType.CONTINUOUS]
+    return [
+        (f"{first}*{second}", first, second)
+        for index, first in enumerate(continuous)
+        for second in continuous[index + 1 :]
+    ]
+
+
 @dataclass(frozen=True)
 class DatasetView:
     factors: list[Factor]
@@ -186,7 +203,7 @@ class MockRegressionEngine:
             else:
                 factor_columns.append(factor.name)
                 origins.append((factor.name, factor))
-                if preprocessing.polynomial_degree and preprocessing.polynomial_degree >= 2:
+                if preprocessing.polynomial_degree >= 2:
                     for degree in range(2, preprocessing.polynomial_degree + 1):
                         column = f"{factor.name}^{degree}"
                         factor_columns.append(column)
@@ -204,6 +221,11 @@ class MockRegressionEngine:
                     columns=factor_columns,
                 )
             )
+        if preprocessing.include_interactions:
+            factor_by_name = {factor.name: factor for factor in factors}
+            for column, first, _ in interaction_columns(schema):
+                columns.append(column)
+                origins.append((column, factor_by_name[first]))
         return schema, columns, origins
 
     @staticmethod
@@ -225,6 +247,8 @@ class MockRegressionEngine:
                     if column.startswith(f"{entry.name}^"):
                         degree = int(column.rsplit("^", 1)[1])
                         row[column] = number**degree
+        for column, first, second in interaction_columns(schema):
+            row[column] = row.get(first, 0.0) * row.get(second, 0.0)
         return row
 
     @staticmethod
@@ -277,6 +301,7 @@ class MockRegressionEngine:
             missing_policy=payload.preprocessing.missing_policy,
             standardize=payload.preprocessing.standardize,
             polynomial_degree=payload.preprocessing.polynomial_degree,
+            include_interactions=payload.preprocessing.include_interactions,
             random_seed=payload.preprocessing.random_seed,
         )
         schema, columns, origins = self._feature_layout(view.factors, preprocessing)
@@ -399,6 +424,9 @@ class MockRegressionEngine:
             feature_schema=schema,
             response_schema=[self._response_entry(response) for response in responses],
             preprocessing_config=preprocessing,
+            # The 1차/2차 comparison (REV.01 §2) is produced by the integrated engine;
+            # this reference mock keeps the requested degree and records no comparison.
+            degree_comparison=None,
             feature_stats=stats,
             coefficients=ModelCoefficients(
                 intercept=intercepts, terms=coefficients, computed_at=now
@@ -524,6 +552,11 @@ class MockRegressionEngine:
                         row[column] = number
                     columns.append(column)
                     stats.append(stats_by_column[column])
+        if model.preprocessing_config.include_interactions:
+            for column, first, second in interaction_columns(model.feature_schema):
+                row[column] = row[first] * row[second]
+                columns.append(column)
+                stats.append(stats_by_column[column])
 
         raw = np.asarray([[row[column] for column in columns]], dtype=float)
         scaled = self._standardize(raw, stats)
@@ -624,6 +657,8 @@ class MockRegressionEngine:
         columns: list[str] = []
         for entry in model.feature_schema:
             columns.extend(entry.columns)
+        if model.preprocessing_config.include_interactions:
+            columns.extend(column for column, _, _ in interaction_columns(model.feature_schema))
         try:
             return columns.index(term) + 1  # +1 for the intercept column
         except ValueError as exc:  # pragma: no cover - contract guarantees alignment
@@ -755,9 +790,12 @@ class MockRegressionEngine:
             )
         totals: dict[str, float] = {}
         signs: dict[str, set[int]] = {}
+        interaction_owner = {
+            column: first for column, first, _ in interaction_columns(model.feature_schema)
+        }
         for entry in model.feature_schema:
             for term in model.coefficients.terms:
-                if term.term not in entry.columns:
+                if term.term not in entry.columns and interaction_owner.get(term.term) != entry.name:
                     continue
                 totals[entry.factor_id] = totals.get(entry.factor_id, 0.0) + abs(term.coefficient)
                 signs.setdefault(entry.factor_id, set()).add(1 if term.coefficient >= 0 else -1)

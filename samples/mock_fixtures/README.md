@@ -20,7 +20,7 @@
 - 배합 24개 중 1개는 `excluded`(설비 점검), 2개는 전 항목 `MISSING`
 - 4개 배합은 `repeats` 3회 측정, `value`는 반복 평균
 - 2개 배합·2개 응답에 `PREDICTED` 측정이 함께 존재 — **ACTUAL과 절대 혼입되지 않음**
-- 모델 `v1`(ACTIVE, OLS) / `v2`(CANDIDATE, polynomial degree 2), 스냅샷 `snp_...0001`
+- 모델 `v1`(ACTIVE, OLS, 1차항) / `v2`(CANDIDATE, OLS + 2차항), 스냅샷 `snp_...0001`
 - 예측 `prd_...0001`(정상) / `prd_...0002`(설계 영역 밖 경고 포함)
 
 ## 주의
