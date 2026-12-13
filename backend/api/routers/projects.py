@@ -6,6 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Path, Query, Response, status
 
+from backend.api import lifecycle
 from backend.api.deps import AdaptiveEngineDep, DataEngineDep
 from backend.core.contracts.dto import (
     Page,
@@ -54,10 +55,8 @@ def get_project_detail(
     project_id: ProjectId, data: DataEngineDep, adaptive: AdaptiveEngineDep
 ) -> ProjectDetail:
     detail = data.get_project_detail(project_id)
-    active = adaptive.get_active_model(project_id)
-    return detail.model_copy(
-        update={"active_model_version_id": active.model_version_id if active else None}
-    )
+    active_model_version_id = lifecycle.active_model_version_id(adaptive, project_id)
+    return detail.model_copy(update={"active_model_version_id": active_model_version_id})
 
 
 @router.patch("/{project_id}", response_model=Project, operation_id="projects_update")

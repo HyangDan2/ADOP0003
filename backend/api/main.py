@@ -4,17 +4,19 @@ Run locally (closed network):
 
     uvicorn backend.api.main:create_app --factory --host 127.0.0.1 --port 8000
 
-The API is wired to the in-memory mock engines so that WO-0004 can develop against
-a live contract before WO-0001~0003 land. Replace ``app.state.data`` /
-``app.state.regression`` / ``app.state.adaptive`` with the real engines; no route
-change is required.
+The product path is wired to the real engines — WO-0001 ``SqliteDataEngine``,
+WO-0002 ``RegressionEngine``, WO-0003 ``AdaptiveLearningEngine`` — see
+``backend/api/engines.py``. ``backend/api/mock/`` is kept as the reference
+implementation the frozen contract suite runs against; it is not used by
+``create_app()`` unless a caller injects ``create_mock_engine_bundle`` explicitly.
 """
 
 from __future__ import annotations
 
 import os
 import uuid
-from typing import Any
+from contextlib import asynccontextmanager
+from typing import Any, Callable
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -40,12 +42,10 @@ from backend.core.contracts.version import (
     SERVICE_TITLE,
 )
 
-from .mock.adaptive_engine import MockAdaptiveEngine
-from .mock.data_engine import InMemoryDataEngine
-from .mock.regression_engine import MockRegressionEngine
-from .mock.seed import seed_store
-from .mock.store import Store
+from .engines import EngineBundle, create_engine_bundle
 from .routers import adaptive, datasets, design, meta, models, projects, schema
+
+EngineFactory = Callable[[bool], EngineBundle]
 
 COMMON_RESPONSES: dict[int | str, dict[str, Any]] = {
     400: {"model": ErrorResponse, "description": "Malformed request"},
@@ -73,7 +73,26 @@ def _seed_enabled(explicit: bool | None) -> bool:
     return value not in {"0", "false", "no", "off"}
 
 
-def create_app(seed: bool | None = None) -> FastAPI:
+def create_app(
+    seed: bool | None = None,
+    *,
+    engine_factory: EngineFactory | None = None,
+) -> FastAPI:
+    """Build the API application.
+
+    ``seed`` is resolved from ``AMRE_SEED`` (default on) when ``None``.  The real
+    SQLite/Regression/Adaptive engines are used unless ``engine_factory`` injects a
+    different set (the contract suite injects the reference mock bundle).
+    """
+    bundle = (engine_factory or create_engine_bundle)(_seed_enabled(seed))
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        try:
+            yield
+        finally:
+            bundle.close()
+
     app = FastAPI(
         title=SERVICE_TITLE,
         description=SERVICE_DESCRIPTION,
@@ -83,20 +102,17 @@ def create_app(seed: bool | None = None) -> FastAPI:
         openapi_url="/openapi.json",
         openapi_tags=TAGS_METADATA,
         responses=COMMON_RESPONSES,
+        lifespan=lifespan,
     )
     app.openapi_version = OPENAPI_VERSION
     app.servers = [{"url": "/", "description": "same-origin (closed network only)"}]
 
-    store = Store()
-    if _seed_enabled(seed):
-        seed_store(store)
-    data_engine = InMemoryDataEngine(store)
-    regression_engine = MockRegressionEngine(store, data_engine)
-    adaptive_engine = MockAdaptiveEngine(store, data_engine, regression_engine)
-    app.state.store = store
-    app.state.data = data_engine
-    app.state.regression = regression_engine
-    app.state.adaptive = adaptive_engine
+    app.state.engines = bundle
+    app.state.store = bundle.store
+    app.state.data = bundle.data
+    app.state.regression = bundle.regression
+    app.state.adaptive = bundle.adaptive
+    app.state.paths = bundle.paths
 
     origins = [
         origin.strip()

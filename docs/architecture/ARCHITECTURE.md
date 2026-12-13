@@ -36,9 +36,13 @@ AMRE는 배합(Material Ratio) 실험을 설계하고, 실측값으로 회귀 �
 ```
 
 - **한 프로세스**: FastAPI가 API와 엔진을 함께 호스팅합니다(단일 사용자·로컬 우선).
-- **mock 엔진**: `backend/api/mock/`은 계약을 즉시 사용할 수 있게 하는 참조 구현입니다.
-  실제 WO-0001~0003 엔진이 준비되면 `app.state.data/regression/adaptive`만 교체합니다.
-  라우터는 mock을 import하지 않습니다(테스트로 강제).
+- **엔진 배선**: `create_app()`은 `backend/api/engines.py`에서 실 엔진
+  (`SqliteDataEngine`, `RegressionEngine`, `AdaptiveLearningEngine`)을 조립해
+  `app.state.data/regression/adaptive`에 넣습니다. 라우터는 Protocol 타입만 봅니다.
+- **참조 mock**: `backend/api/mock/`은 계약 테스트(`tests/contracts`)가 사용하는 픽스처
+  애플리케이션입니다. 제품 경로는 mock을 import하지 않습니다.
+- **lifecycle 오버레이**: 모델 상태는 WO-0003이 소유하므로 `GET /models*`는
+  `backend/api/lifecycle.py`에서 WO-0002 레코드에 WO-0003 상태를 덮어 반환합니다.
 - **프론트 분리**: Vite dev server(5175)가 `/api`를 127.0.0.1:8000으로 프록시합니다.
   배포 시 정적 파일을 FastAPI 또는 사내 정적 서버가 서빙합니다.
 

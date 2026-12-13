@@ -6,7 +6,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Path, Query, status
 
-from backend.api.deps import RegressionEngineDep
+from backend.api import lifecycle
+from backend.api.deps import AdaptiveEngineDep, RegressionEngineDep
 from backend.core.contracts.dto import (
     BatchPredictRequest,
     BatchPredictionResult,
@@ -56,18 +57,28 @@ def fit_model(
 def list_models(
     project_id: ProjectId,
     regression: RegressionEngineDep,
+    adaptive: AdaptiveEngineDep,
     status_filter: ModelLifecycleStatus | None = Query(default=None, alias="status"),
     limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> Page[ModelVersion]:
-    return regression.list_models(
-        project_id, status=status_filter, limit=limit, offset=offset
+    return lifecycle.list_models(
+        regression,
+        adaptive,
+        project_id,
+        status=status_filter,
+        limit=limit,
+        offset=offset,
     )
 
 
 @router.get("/models/{model_version_id}", response_model=ModelVersion, operation_id="models_get")
-def get_model(model_version_id: ModelId, regression: RegressionEngineDep) -> ModelVersion:
-    return regression.get_model(model_version_id)
+def get_model(
+    model_version_id: ModelId,
+    regression: RegressionEngineDep,
+    adaptive: AdaptiveEngineDep,
+) -> ModelVersion:
+    return lifecycle.get_model(regression, adaptive, model_version_id)
 
 
 @router.post(

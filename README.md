@@ -27,14 +27,26 @@ python3 -m pip install -e ".[dev]"
 # 2) 계약 검증 (백엔드 + 프론트엔드)
 bash scripts/verify.sh
 
-# 3) 백엔드 (mock 엔진 + 공통 픽스처 시드)
+# 3) 백엔드 (실 엔진: SQLite + 회귀 + 적응 갱신, 최초 실행 시 합성 샘플 프로젝트 시드)
 bash scripts/dev_backend.sh          # http://127.0.0.1:8000/docs
 
 # 4) 프론트엔드
 cd frontend && npm ci && npm run dev # http://127.0.0.1:5175
-# 백엔드 없이 UI만 볼 때:
-VITE_USE_FIXTURES=true npm run dev
 ```
+
+- `create_app(seed=True)`(기본)는 데이터베이스가 비어 있을 때만 합성 샘플 프로젝트(인자 5·배합 108·실측 638)를 만듭니다.
+  `AMRE_SEED=0` 또는 `create_app(seed=False)`는 아무것도 쓰지 않고 시작합니다.
+- 실행 상태 경로(모두 폐쇄망 로컬, `var/`는 커밋하지 않음):
+
+  | 환경변수 | 기본값 | 내용 |
+  | --- | --- | --- |
+  | `AMRE_DATA_DB` | `var/amre.sqlite3` | WO-0001 SQLite 데이터베이스 |
+  | `AMRE_ADAPTIVE_STATE` | `<db 폴더>/adaptive/state.json` | WO-0003 작업·lifecycle 상태 |
+  | `AMRE_MODEL_REGISTRY` | `<db 폴더>/models/registry.json` | WO-0002 모델 레지스트리(재시작 후 유지) |
+  | `AMRE_ARTIFACT_DIR` | `<db 폴더>/artifacts` | 모델 아티팩트 JSON |
+  | `AMRE_PROMOTION_POLICY` | 없음 | 승격 게이트 임계값 JSON(선택) |
+
+  샘플 데이터만 다시 만들려면 `AMRE_DATA_DB`가 가리키는 파일을 지우고 재시작합니다.
 
 ## 저장소 구조
 
@@ -44,9 +56,10 @@ backend/
   modules/data/       # WO-0001 — 프로젝트·인자·응답·배합·측정·스냅샷·검증
   modules/regression/ # WO-0002 — 적합·예측·평가·계수·중요도·직렬화
   modules/adaptive/   # WO-0003 — 업데이트 작업·후보 비교·승격·롤백
-  api/                # FastAPI 라우터 + in-memory mock 엔진 (통합 전 참조 구현)
-frontend/             # WO-0004 — React/TS/Vite 워크스페이스 (계약 타입 + fixture 모드)
-tests/contracts/      # 계약 검증 테스트
+  api/                # FastAPI 라우터 + 실 엔진 배선(engines.py) + 참조 mock(mock/, 계약 테스트용)
+frontend/             # WO-0004 — React/TS/Vite 워크스페이스 (실 API 전용)
+tests/contracts/      # 계약 검증 테스트 (참조 mock + 공통 픽스처)
+tests/integration/    # Gate B 통합 E2E (실 엔진 + create_app)
 samples/mock_fixtures # 공통 Synthetic Material Ratio Dataset + 생성기
 docs/architecture/    # ARCHITECTURE.md, CONTRACT_LOCK.md, API_SPEC.json, ERROR_CODES.md …
 docs/collaboration/   # PO/Muse/Pickle 송신함 프로토콜 (origin/beta 정본)

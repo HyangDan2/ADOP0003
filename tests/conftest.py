@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -12,15 +13,37 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+
+@pytest.fixture(autouse=True)
+def _drop_test_temp(tmp_path: Path):
+    """Delete each test's temp directory as soon as it finishes.
+
+    A full run writes dozens of SQLite files (WAL, snapshots, import/export payloads)
+    and model artifacts. On a closed-network machine ``/tmp`` is a small tmpfs (128 MB
+    here) and keeping every test directory until the session ends makes a combined
+    module + integration run fail with ``database or disk is full``. Releasing each
+    directory keeps the peak footprint to a single test.
+    """
+
+    yield
+    shutil.rmtree(tmp_path, ignore_errors=True)
+
 FIXTURES = ROOT / "samples" / "mock_fixtures" / "fixtures.json"
 API_SPEC = ROOT / "docs" / "architecture" / "API_SPEC.json"
 
 
 @pytest.fixture(scope="session", autouse=True)
 def artifact_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """Keep model artifacts out of the working tree during tests."""
+    """Keep runtime product state (artifacts, SQLite, adaptive state, registry) out of
+    the working tree during tests, including tests that call ``create_app()`` directly.
+    """
+
     directory = tmp_path_factory.mktemp("amre-artifacts")
+    runtime = tmp_path_factory.mktemp("amre-runtime")
     os.environ["AMRE_ARTIFACT_DIR"] = str(directory)
+    os.environ["AMRE_DATA_DB"] = str(runtime / "amre.sqlite3")
+    os.environ["AMRE_ADAPTIVE_STATE"] = str(runtime / "adaptive" / "state.json")
+    os.environ["AMRE_MODEL_REGISTRY"] = str(runtime / "models" / "registry.json")
     return directory
 
 
@@ -74,9 +97,18 @@ def seeded_engines(seeded_store):  # type: ignore[no-untyped-def]
 
 @pytest.fixture()
 def app():  # type: ignore[no-untyped-def]
-    from backend.api.main import create_app
+    """The frozen contract suite runs against the reference mock bundle.
 
-    return create_app(seed=True)
+    ``create_app()`` itself serves the real WO-0001/0002/0003 engines; this suite is
+    the wire-contract acceptance evidence over the committed fixture document
+    (``samples/mock_fixtures/fixtures.json``), so it injects that reference engine set
+    explicitly instead of the product engines. Gate B integration is covered by
+    ``tests/integration/test_gate_b_e2e.py`` against ``create_app()`` unchanged.
+    """
+    from backend.api.main import create_app
+    from backend.api.mock.factory import create_mock_engine_bundle
+
+    return create_app(seed=True, engine_factory=create_mock_engine_bundle)
 
 
 @pytest.fixture()

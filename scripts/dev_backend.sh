@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run the contract-locked API with the in-memory mock engines and shared fixtures.
+# Run the contract-locked API with the real engines (SQLite + regression + adaptive).
+# The first run seeds one synthetic sample project unless AMRE_SEED=0.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
