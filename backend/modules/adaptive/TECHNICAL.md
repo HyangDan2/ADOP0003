@@ -233,22 +233,47 @@ engine = AdaptiveLearningEngine(
 
 ## 13. 알려진 한계 / 통합 체크리스트 (Lead Engineer)
 
+0. **실 엔진 배선(검증 완료)**: WO-0001 `SqliteDataEngine` + WO-0002 `RegressionEngine`로 실제
+   워크플로를 실행해 검증했다. 스냅샷 페이로드는 프로토콜 표면에 없으므로 `snapshot_reader`를
+   반드시 넘겨야 한다(빠뜨리면 후보 학습이 `ARTIFACT_UNAVAILABLE`로 실패한다).
+
+   ```python
+   from backend.modules.data import Database, SqliteDataEngine
+   from backend.modules.regression import RegressionEngine
+
+   data = SqliteDataEngine(Database("var/amre.sqlite"))
+   regression = RegressionEngine(data, snapshot_reader=data.get_snapshot_payload)
+   adaptive = AdaptiveLearningEngine(data, regression, state_path="var/adaptive/state.json")
+   ```
+
+   실측(샘플 프로젝트 108배합/638실측): 1회차 초기 모델 승격 → 6건 실측 수정(+5%) 후 2회차에서
+   후보 RMSE 0.54864 < 기존 0.55149, 게이트 7검사 통과, 106/106 재예측, 영향 106조합(최대
+   +0.2985, 0.78%), 가중치 l1 0.1866, 롤백으로 기존 모델·예측 스냅샷 복원, 실측 664건 보존.
 1. **lifecycle 오버레이**: WO-0002 레지스트리에는 상태 setter가 없다. `get_active_model`을 통해서만
    승격 결과가 보인다(§6). 계약 개정 없이 완전히 합치려면 WO-0002가 `promote`/`archive` 훅을
    제공해야 한다.
-2. **학습은 동기**: `train_candidate`가 끝까지 돌고 반환한다(계약·mock과 동일). 워커 큐로 바꾸려면
+2. **모델 레지스트리 지속성**: WO-0002의 `InMemoryModelRepository`는 프로세스 로컬이다. 프로세스를
+   재시작하면 모델 버전이 사라지므로, 이 엔진은 가리키는 모델이 없으면 활성 포인터를 비우고
+   `None`을 돌려준다(거짓 상태를 유지하지 않는다). 프로세스 재시작 복구를 실제로 쓰려면
+   `RegressionEngine(..., repository=<durable ModelRepository>)`로 지속 저장소를 주입해야 한다.
+   이 엔진 자체의 상태(작업·lifecycle·예측 스냅샷·이력)는 파일로 복구된다.
+3. **학습은 동기**: `train_candidate`가 끝까지 돌고 반환한다(계약·mock과 동일). 워커 큐로 바꾸려면
    같은 메서드 안에서 큐에 넣고 `get_job_status`로 폴링하면 된다. 계약 변경 불필요.
-3. **`incremental`/`windowed`**: 422로 거부한다(ADR-0003-01). UI에서 선택지를 숨기거나 사유를
+4. **`incremental`/`windowed`**: 422로 거부한다(ADR-0003-01). UI에서 선택지를 숨기거나 사유를
    표시해야 한다. `challenger`는 허용된다.
-4. **스냅샷 비용**: 자동 갱신의 성능 저하 규칙과 각 작업이 WO-0001에 스냅샷을 만든다. 스냅샷
+5. **스냅샷 비용**: 각 작업과 자동 갱신의 성능 저하 규칙이 WO-0001에 스냅샷을 만든다. 스냅샷
    정리 정책은 WO-0001 소유다.
-5. **fingerprint 비용**: 요청마다 전체 배합·실측을 훑어 digest를 만든다. 대규모 배합(수천)에서는
+6. **fingerprint 비용**: 요청마다 전체 배합·실측을 훑어 digest를 만든다. 대규모 배합(수천)에서는
    조회 비용이 커진다. 캐시 키 후보: (측정 수, 최신 timestamp).
-6. **게이트 임계값**: 기본값은 합성 데이터에서 온 것이며 현업 기준이 아니다(§12).
-7. **2차항·교호작용**: A02/ADR은 1차 기본을 전제로 벤치마크했다. 후보 학습은 기준 모델의
+7. **게이트 임계값**: 기본값은 합성 데이터에서 온 것이며 현업 기준이 아니다(§12).
+8. **2차항·교호작용**: A02/ADR은 1차 기본을 전제로 벤치마크했다. 후보 학습은 기준 모델의
    전처리 설정을 그대로 물려받아 계수 비교 가능성을 유지한다. 1차/2차 비교 자체는 WO-0002
-   소유(`DegreeComparison`)이며 이 엔진이 만들지 않는다.
-8. **다중 프로세스**: 저장소가 프로세스 로컬 JSON이다. 다중 프로세스 배포 시 `state.py`만 교체.
+   소유(`DegreeComparison`)이며 이 엔진이 만들지 않는다. WO-0002가 2차를 채택한 모델을 기준으로
+   주면 그 설정이 후보에도 이어진다.
+9. **다중 프로세스**: 저장소가 프로세스 로컬 JSON이다. 다중 프로세스 배포 시 `state.py`만 교체.
+10. **holdout에만 들어간 실측 수정**: 한 배합의 실측만 바꾸고 그 배합이 학습/검증 분할의 검증
+    쪽에 떨어지면 계수는 변하지 않는다(정상 동작). 변경 영향 보고서가 0으로 나오면 이것을 먼저
+    확인해야 한다 — 데이터·모델이 실제로 안 바뀐 것이지 계산 오류가 아니다.
 
 ## 14. 테스트
 

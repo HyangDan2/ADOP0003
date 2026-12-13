@@ -95,7 +95,10 @@ def test_affected_count_and_max_change_match_the_rows(engine: AdaptiveLearningEn
                     "absolute_delta": delta,
                 }
     assert impact["affected_count"] == len(affected)
-    assert impact["compared_combination_count"] == len(affected)
+    assert impact["compared_combination_count"] == len(
+        set(candidate_snapshot["predictions"]) & set(base_snapshot["predictions"])
+    )
+    assert impact["affected_count"] <= impact["compared_combination_count"]
     assert impact["max_change"]["combination_id"] == best["combination_id"]
     assert impact["max_change"]["response_id"] == best["response_id"]
     assert impact["max_change"]["absolute_delta"] == pytest.approx(best["absolute_delta"])

@@ -498,7 +498,7 @@ def analyze_update_impact(
     residual_updated: dict[str, list[float]] = {response_id: [] for response_id in response_ids}
 
     base_predictions = base_snapshot.predictions if base_snapshot else {}
-    compared = 0
+    compared_combinations: set[str] = set()
     for combination_id in candidate_snapshot.combinations:
         updated_values = candidate_snapshot.predictions.get(combination_id)
         previous_values = base_predictions.get(combination_id)
@@ -510,7 +510,7 @@ def analyze_update_impact(
             absolute_delta: float | None = None
             relative_delta: float | None = None
             if previous is not None:
-                compared += 1
+                compared_combinations.add(combination_id)
                 absolute_delta = updated - previous
                 relative_delta = (
                     absolute_delta / abs(previous) if abs(previous) > 1e-12 else None
@@ -607,7 +607,7 @@ def analyze_update_impact(
         candidate_prediction_snapshot_id=candidate_snapshot.prediction_snapshot_id,
         response_ids=response_ids,
         combination_count=len(candidate_snapshot.combinations),
-        compared_combination_count=len(affected),
+        compared_combination_count=len(compared_combinations),
         affected_count=len(affected),
         tolerance=tolerance,
         max_change=max_change,
