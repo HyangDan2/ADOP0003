@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
 /**
- * WO-0004 workspace. The dev server proxies the frozen API to the local backend;
+ * WO-0004 workbench. The dev server proxies the frozen API to the local backend;
  * nothing here reaches the public internet at build or run time.
  */
 export default defineConfig({
@@ -26,7 +26,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'happy-dom',
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/**/*.test.{ts,tsx}'],
     exclude: ['node_modules/**'],
   },
 });

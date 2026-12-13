@@ -1,25 +1,29 @@
 import { useState } from 'react';
-import type { Page, ProjectSummary, ServiceMeta } from './api/types';
-import { api } from './api/client';
-import { useAsync } from './hooks/useAsync';
+import { ConfirmProvider, ToastProvider } from './components/feedback';
+import { ProjectProvider, useProject } from './app/ProjectContext';
+import { UiProvider, useUi } from './app/UiContext';
+import { Onboarding } from './app/Onboarding';
+import { TutorialPanel, shouldAutoOpenTutorial } from './app/Tutorial';
+import { SECTIONS, type SectionKey } from './app/nav';
 import { OverviewScreen } from './screens/OverviewScreen';
-import { DataScreen } from './screens/DataScreen';
-import { RegressionScreen } from './screens/RegressionScreen';
+import { FactorManagerScreen } from './screens/FactorManagerScreen';
+import { WorksheetScreen } from './screens/WorksheetScreen';
+import { ModelStudioScreen } from './screens/ModelStudioScreen';
 import { AdaptiveScreen } from './screens/AdaptiveScreen';
+import { ImpactScreen } from './screens/ImpactScreen';
+import { HistoryScreen } from './screens/HistoryScreen';
+import { Loading, Select } from './components/ui';
 
-type Tab = 'overview' | 'data' | 'regression' | 'adaptive';
+function Shell() {
+  const [section, setSection] = useState<SectionKey>('overview');
+  const [tutorialOpen, setTutorialOpen] = useState(() => shouldAutoOpenTutorial());
+  const { meta, metaError, projects, project, loading, error, selectProject } = useProject();
+  const ui = useUi();
 
-const TABS: Array<{ key: Tab; label: string; owner: string }> = [
-  { key: 'overview', label: '개요', owner: 'CONTRACT' },
-  { key: 'data', label: '데이터', owner: 'WO-0001' },
-  { key: 'regression', label: '회귀', owner: 'WO-0002' },
-  { key: 'adaptive', label: '적응', owner: 'WO-0003' },
-];
-
-export default function App() {
-  const [tab, setTab] = useState<Tab>('overview');
-  const meta = useAsync<ServiceMeta>(() => api.getMeta(), []);
-  const projects = useAsync<Page<ProjectSummary>>(() => api.listProjects(), []);
+  const navigate = (next: SectionKey) => {
+    setSection(next);
+    setTutorialOpen(false);
+  };
 
   return (
     <div className="shell">
@@ -28,64 +32,117 @@ export default function App() {
           <span className="mark">AMRE</span>
           <span className="brand-sub">Adaptive Material Ratio Engine</span>
         </div>
+
+        <div className="topbar-project">
+          <span className="muted small">프로젝트</span>
+          <Select
+            ariaLabel="프로젝트 전환"
+            value={project?.project_id ?? ''}
+            disabled={projects.length === 0}
+            onChange={selectProject}
+            options={
+              projects.length > 0
+                ? projects.map((item) => ({
+                    value: item.project_id,
+                    label: `${item.name}${item.is_archived ? ' · 보관' : ''}`,
+                  }))
+                : [{ value: '', label: '프로젝트 없음' }]
+            }
+          />
+        </div>
+
         <div className="topbar-meta">
-          <span className="badge">{api.fixtureMode ? 'FIXTURE' : 'API'}</span>
-          <span className="badge">
-            {meta.data ? `contract ${meta.data.contract_version}` : 'contract —'}
+          <span className="badge" title="동결된 계약 버전">
+            {meta ? `contract ${meta.contract_version}` : 'contract —'}
           </span>
+          <span className={`badge ${metaError ? 'danger' : 'ok'}`} title={metaError ?? '실시간 API 연결'}>
+            {metaError ? 'API OFFLINE' : meta ? 'LIVE API' : 'CONNECTING'}
+          </span>
+          <button
+            type="button"
+            className="icon-btn"
+            title={ui.theme === 'dark' ? '라이트 테마로' : '다크 테마로'}
+            aria-label="테마 전환"
+            onClick={() => ui.setTheme(ui.theme === 'dark' ? 'light' : 'dark')}
+          >
+            {ui.theme === 'dark' ? '☀' : '☾'}
+          </button>
+          <button type="button" className="btn sm" onClick={() => setTutorialOpen(true)}>
+            튜토리얼
+          </button>
         </div>
       </header>
 
-      <nav className="rail" aria-label="섹션">
-        {TABS.map((item) => (
+      <nav className="rail" aria-label="워크스페이스 섹션">
+        {SECTIONS.map((item) => (
           <button
             key={item.key}
             type="button"
-            className={item.key === tab ? 'rail-item active' : 'rail-item'}
-            onClick={() => setTab(item.key)}
+            className={item.key === section ? 'rail-item active' : 'rail-item'}
+            onClick={() => setSection(item.key)}
+            title={item.hint}
           >
-            <span>{item.label}</span>
-            <small>{item.owner}</small>
+            <span className="rail-icon" aria-hidden="true">
+              {item.icon}
+            </span>
+            <span className="rail-label">{item.label}</span>
+            <small>{item.hint}</small>
           </button>
         ))}
+        <div className="rail-foot">
+          <p className="mono small">{meta?.api_version ? `/api/${meta.api_version}` : '/api/v1'}</p>
+          <p className="muted small">폐쇄망 · 로컬 번들</p>
+        </div>
       </nav>
 
       <main className="content">
-        {meta.error ? (
-          <div className="notice error">
-            API에 연결하지 못했습니다. <code>uvicorn backend.api.main:create_app --factory</code>를
-            실행하거나 <code>VITE_USE_FIXTURES=true</code>로 개발하세요. ({meta.error})
+        {metaError ? (
+          <div className="notice warn small">
+            API에 연결되지 않았습니다. <code>uvicorn backend.api.main:create_app --factory --port 8000</code>{' '}
+            실행 후 새로고침하세요.
           </div>
         ) : null}
+        {error ? <div className="notice warn small">{error}</div> : null}
+        {loading && projects.length === 0 ? <Loading label="프로젝트 목록을 불러오는 중입니다…" /> : null}
 
-        {projects.loading ? <p className="muted">프로젝트를 불러오는 중입니다…</p> : null}
-        {projects.error ? <p className="error">{projects.error}</p> : null}
+        {!loading && !project ? <Onboarding /> : null}
 
-        {projects.data && projects.data.items.length === 0 ? (
-          <div className="notice">
-            <h1>프로젝트가 없습니다</h1>
-            <p className="muted">
-              계약이 동결됐습니다. WO-0001 데이터 엔진을 연결한 뒤 프로젝트를 만들면 이 화면이 채워집니다.
-            </p>
-          </div>
-        ) : null}
-
-        {projects.data && projects.data.items[0] ? (
+        {project ? (
           <>
-            {tab === 'overview' && meta.data ? (
-              <OverviewScreen meta={meta.data} project={projects.data.items[0]} />
-            ) : null}
-            {tab === 'data' ? <DataScreen project={projects.data.items[0]} /> : null}
-            {tab === 'regression' ? <RegressionScreen project={projects.data.items[0]} /> : null}
-            {tab === 'adaptive' ? <AdaptiveScreen project={projects.data.items[0]} /> : null}
+            {section === 'overview' ? <OverviewScreen onNavigate={navigate} /> : null}
+            {section === 'factors' ? <FactorManagerScreen /> : null}
+            {section === 'worksheet' ? <WorksheetScreen onNavigate={navigate} /> : null}
+            {section === 'model' ? <ModelStudioScreen /> : null}
+            {section === 'adaptive' ? <AdaptiveScreen onNavigate={navigate} /> : null}
+            {section === 'impact' ? <ImpactScreen onNavigate={navigate} /> : null}
+            {section === 'history' ? <HistoryScreen onNavigate={navigate} /> : null}
           </>
         ) : null}
       </main>
 
       <footer className="foot">
-        <span>ADOP0003 · R1.0 contract lock</span>
+        <span>ADOP0003 · R1.0 contract lock · Manufacturing AX Workbench</span>
         <span>LLM·외부 API·CDN 없이 동작하는 폐쇄망 구조</span>
+        <button type="button" className="link-btn" onClick={() => setTutorialOpen(true)}>
+          튜토리얼 다시 열기
+        </button>
       </footer>
+
+      <TutorialPanel open={tutorialOpen} onClose={() => setTutorialOpen(false)} onNavigate={navigate} />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <UiProvider>
+      <ToastProvider>
+        <ConfirmProvider>
+          <ProjectProvider>
+            <Shell />
+          </ProjectProvider>
+        </ConfirmProvider>
+      </ToastProvider>
+    </UiProvider>
   );
 }
