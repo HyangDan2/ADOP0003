@@ -24,7 +24,7 @@ AMRE는 배합(Material Ratio) 실험을 설계하고, 실측값으로 회귀 �
 ┌──────────────────────────────┐        ┌──────────────────────────────┐
 │ Browser (Vite SPA, WO-0004)  │  HTTP  │ FastAPI (backend/api)         │
 │ React 19 + TS, 시스템 폰트   │ ─────► │  /api/v1 (OpenAPI 3.1)        │
-│ fixture 모드 지원            │        │  공통 ErrorResponse            │
+│ 실 API 전용 (fixture 없음)   │        │  공통 ErrorResponse            │
 └──────────────────────────────┘        └──────────────┬───────────────┘
                                                         │ Protocol
                                         ┌───────────────┼────────────────┐

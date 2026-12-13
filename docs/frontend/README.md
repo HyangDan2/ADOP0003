@@ -3,19 +3,23 @@
 계약: [`../architecture/CONTRACT_LOCK.md`](../architecture/CONTRACT_LOCK.md)
 OpenAPI: [`../architecture/API_SPEC.json`](../architecture/API_SPEC.json)
 
-## 현재 상태 (R1.0)
+## 현재 상태 (R1.0 · WO-0004 완료)
 
-`frontend/`는 **계약 소비 골격**입니다. 제품 UI가 아니라, 계약 타입과 fixture 모드,
-API 클라이언트, 4개 섹션 자리(개요·데이터·회귀·적응)를 제공합니다.
+`frontend/`는 **Manufacturing AX Workbench**입니다. 계약 타입, 전 operation API 클라이언트,
+7개 화면(개요·인자/응답·배합 워크시트·모델 스튜디오·적응 갱신·영향 분석·이력/설정)을 제공하며
+fixture/mock 모드는 없습니다. 모든 화면은 `/api/v1`의 실 백엔드만 읽고 씁니다.
 
 ```
 frontend/src/
-  api/types.ts      # R1.0 와이어 타입 + enum (OpenAPI와 테스트로 동기화)
-  api/client.ts     # fetch 래퍼, ErrorResponse → ApiError, fixture 모드 분기
-  api/fixtures.ts   # samples/mock_fixtures 기반 오프라인 데이터 소스
-  screens/          # 개요 / 데이터 / 회귀 / 적응 (자리)
+  api/types.ts      # R1.0 와이어 타입 + enum (OpenAPI와 테스트로 동기화, 동결)
+  api/wire.ts       # 요청/응답 타입 (문서화된 계약 미러)
+  api/client.ts     # fetch 래퍼, ErrorResponse → ApiError (실 API 전용)
+  api/loaders.ts    # 화면별 데이터 로딩 조합
+  screens/          # 7개 워크스페이스 화면
+  components/       # UI, 차트, 피드백(토스트/확인)
+  lib/              # 워크시트, CSV/XLSX, 포맷, 설정
   styles/           # 시스템 폰트 토큰, 라이트/다크
-tests/contract.test.ts # enum 동등성, operation 수, 외부 리소스 금지
+frontend/docs/      # WO-0004 완료·매핑·기술 문서, 스크린샷
 ```
 
 ## 개발 방법
@@ -24,14 +28,10 @@ tests/contract.test.ts # enum 동등성, operation 수, 외부 리소스 금지
 cd frontend
 npm ci
 npm run test
-# 백엔드와 함께
+npm run build
+# 백엔드(실 엔진)와 함께 — 별도 터미널에서 bash scripts/dev_backend.sh
 npm run dev            # http://127.0.0.1:5175, /api → 127.0.0.1:8000
-# 백엔드 없이 픽스처로
-VITE_USE_FIXTURES=true npm run dev
 ```
-
-`predev`/`prebuild`가 `samples/mock_fixtures`를 `public/fixtures`로 복사합니다.
-복사본은 커밋하지 않습니다.
 
 ## 동결 규칙
 
