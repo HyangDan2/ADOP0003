@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { api } from '../api/client';
-import { loadCombinations, loadMeasurements, loadModels } from '../api/loaders';
+import { loadCombinations, loadJobs, loadMeasurements, loadModels } from '../api/loaders';
 import { useData, useProject } from '../app/ProjectContext';
 import type { SectionKey } from '../app/nav';
 import { ChartEmpty } from '../components/charts';
@@ -25,20 +25,21 @@ export function OverviewScreen({ onNavigate }: { onNavigate: (section: SectionKe
 
   const data = useData(
     async () => {
-      const [combinations, measurements, models, validation] = await Promise.all([
+      const [combinations, measurements, models, validation, jobs] = await Promise.all([
         loadCombinations(api, projectId),
         loadMeasurements(api, projectId),
         loadModels(api, projectId),
         api.datasets.validate(projectId),
+        loadJobs(api, projectId),
       ]);
-      return { combinations, measurements, models, validation };
+      return { combinations, measurements, models, validation, jobs };
     },
     [projectId],
   );
 
   const derived = useMemo(() => {
     if (!data.data || !detail) return null;
-    const { combinations, measurements, models, validation } = data.data;
+    const { combinations, measurements, models, validation, jobs } = data.data;
     const includedIds = new Set(
       combinations.items
         .filter((combination) => combination.exclusion_status === 'included')
@@ -83,6 +84,9 @@ export function OverviewScreen({ onNavigate }: { onNavigate: (section: SectionKe
     const activeModel: ModelVersionFull | undefined =
       models.find((model) => model.model_version_id === detail.active_model_version_id) ??
       models.find((model) => model.status === 'ACTIVE');
+    const latestJob = [...jobs].sort((left, right) =>
+      right.requested_at.localeCompare(left.requested_at),
+    )[0];
     const latestModel = [...models]
       .filter((model) => model.trained_at)
       .sort((left, right) => String(right.trained_at).localeCompare(String(left.trained_at)))[0];
@@ -105,6 +109,7 @@ export function OverviewScreen({ onNavigate }: { onNavigate: (section: SectionKe
       latestMeasurement,
       activeModel,
       latestModel,
+      latestJob,
       mae: mean(maeValues),
       validation,
       totalCombinations: combinations.total,
@@ -298,6 +303,14 @@ export function OverviewScreen({ onNavigate }: { onNavigate: (section: SectionKe
                 value: derived.latestModel
                   ? `${derived.latestModel.version_label} · ${formatDateTime(derived.latestModel.trained_at)}`
                   : '—',
+              },
+              {
+                key: '최근 갱신 작업',
+                value: derived.latestJob
+                  ? `${derived.latestJob.status} · ${derived.latestJob.trigger_type} · ${formatDateTime(
+                      derived.latestJob.finished_at ?? derived.latestJob.requested_at,
+                    )}${derived.latestJob.error ? ` · 실패 ${derived.latestJob.error.code}` : ''}`
+                  : '작업 이력 없음',
               },
               { key: '프로젝트 갱신', value: formatDateTime(detail.project.updated_at) },
               { key: '스냅샷 버전', value: `${detail.project.schema_version} / ${detail.project.contract_version}` },
