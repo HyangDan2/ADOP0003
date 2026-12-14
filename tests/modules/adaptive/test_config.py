@@ -81,10 +81,20 @@ def test_settings_enforce_contract_page_limits() -> None:
         EngineSettings(max_jobs_per_project=0)
 
 
-def test_supported_strategies_document_r1_0_scope() -> None:
-    assert SUPPORTED_STRATEGIES == {
-        UpdateStrategy.FULL_RETRAIN,
-        UpdateStrategy.CHALLENGER,
-    }
-    assert UpdateStrategy.INCREMENTAL not in SUPPORTED_STRATEGIES
-    assert UpdateStrategy.WINDOWED not in SUPPORTED_STRATEGIES
+def test_supported_strategies_document_r1_1_scope() -> None:
+    """Re-pin for R1.1 (Gate A contract diff §2.1 / §4 f).
+
+    R1.0 executed ``full_retrain`` (with ``challenger`` as its alias) and refused
+    ``incremental``/``windowed``. WO-R11-0001 implements the streaming strategies, so
+    the executed set is now the whole ``UpdateStrategy`` enum. This is a scope extension,
+    not a relaxation: the assertion is still an equality against the enum, and the R1.0
+    two strategies remain part of it.
+    """
+
+    assert SUPPORTED_STRATEGIES == set(UpdateStrategy)
+    assert UpdateStrategy.FULL_RETRAIN in SUPPORTED_STRATEGIES
+    assert UpdateStrategy.CHALLENGER in SUPPORTED_STRATEGIES
+    assert UpdateStrategy.RLS in SUPPORTED_STRATEGIES
+    assert UpdateStrategy.FORGETTING_SGD in SUPPORTED_STRATEGIES
+    assert UpdateStrategy.INCREMENTAL in SUPPORTED_STRATEGIES
+    assert UpdateStrategy.WINDOWED in SUPPORTED_STRATEGIES

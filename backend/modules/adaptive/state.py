@@ -60,6 +60,11 @@ class AdaptiveState:
     gate_reports: dict[str, PromotionGateReport] = field(default_factory=dict)
     impacts: dict[str, UpdateImpactReport] = field(default_factory=dict)
     auto_policies: dict[str, dict[str, Any]] = field(default_factory=dict)
+    #: WO-R11-0001: outcome of the controlled comparison per strategy value. A strategy
+    #: recorded as ``rejected`` is refused by ``request_update`` until it is re-evaluated.
+    strategy_verdicts: dict[str, dict[str, Any]] = field(default_factory=dict)
+    #: Header of the comparison that produced the verdicts (rows, seed, criteria).
+    strategy_report: dict[str, Any] = field(default_factory=dict)
     change_events: list[ChangeEvent] = field(default_factory=list)
     sequence: int = 0
     idempotency: dict[str, str] = field(default_factory=dict)
@@ -154,6 +159,10 @@ class AdaptiveState:
             "gate_reports": {key: value.to_dict() for key, value in self.gate_reports.items()},
             "impacts": {key: value.to_dict() for key, value in self.impacts.items()},
             "auto_policies": {key: dict(value) for key, value in self.auto_policies.items()},
+            "strategy_verdicts": {
+                key: dict(value) for key, value in self.strategy_verdicts.items()
+            },
+            "strategy_report": dict(self.strategy_report),
             "change_events": [event.to_dict() for event in self.change_events],
             "idempotency": dict(self.idempotency),
             "fingerprints": {
@@ -194,6 +203,10 @@ class AdaptiveState:
         state.auto_policies = {
             str(k): dict(v) for k, v in dict(document.get("auto_policies") or {}).items()
         }
+        state.strategy_verdicts = {
+            str(k): dict(v) for k, v in dict(document.get("strategy_verdicts") or {}).items()
+        }
+        state.strategy_report = dict(document.get("strategy_report") or {})
         state.change_events = [
             ChangeEvent.from_dict(item) for item in document.get("change_events", [])
         ]

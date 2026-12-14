@@ -20,14 +20,19 @@ from typing import Any, Mapping
 
 from backend.core.contracts.enums import MetricName, UpdateStrategy, UpdateTriggerType
 
-#: Update strategies WO-0003 can execute in R1.0.
+from .strategies import RETRAIN_STRATEGIES, STREAMING_STRATEGIES
+
+#: Update strategies this build can execute.
 #:
-#: ``CHALLENGER`` is an exact alias of ``FULL_RETRAIN``: the engine always trains a
-#: challenger candidate against the active champion, so the two requests are the same
-#: computation. ``INCREMENTAL`` and ``WINDOWED`` are rejected with an explicit error;
-#: see ``ADR.md`` (ADR-0003-01) for the benchmark and the exclusion rationale.
+#: R1.0 could execute ``full_retrain`` only and treated ``challenger`` as its alias.
+#: WO-R11-0001 adds the streaming strategies (``rls``, ``forgetting_sgd``,
+#: ``incremental``, ``windowed``): each is a deterministic replay of the ordered
+#: dataset on the candidate's own design basis, and each is promotable only through the
+#: per-candidate gate evidence plus the recorded outcome of the controlled comparison
+#: (``AdaptiveLearningEngine.evaluate_strategies``). ``full_retrain`` stays the reference
+#: and the fallback of every other strategy.
 SUPPORTED_STRATEGIES: frozenset[UpdateStrategy] = frozenset(
-    {UpdateStrategy.FULL_RETRAIN, UpdateStrategy.CHALLENGER}
+    RETRAIN_STRATEGIES | STREAMING_STRATEGIES
 )
 
 
@@ -64,6 +69,13 @@ class PromotionPolicy:
     # -- numerical stability ---------------------------------------------
     max_coefficient_magnitude: float = 1.0e6
     max_condition_proxy: float = 1.0e8
+    #: A strategy candidate's post-update accuracy against the full-retrain reference on
+    #: the same basis. Gate A §6.6 (stationary) and §6.7 (drifting) fix the two bounds;
+    #: which of them applies is decided by the drift evidence recorded on the candidate.
+    max_stationary_degradation_ratio: float = 0.005
+    max_drift_degradation_ratio: float = 0.05
+    #: Drift statistic above which a run is treated as drifting (residual or input shift).
+    drift_threshold: float = 1.0
 
     # -- response constraints --------------------------------------------
     max_constraint_violation_rate: float = 0.0
@@ -90,12 +102,15 @@ class PromotionPolicy:
             "max_constraint_violation_rate",
             "max_prediction_shift_ratio",
             "max_shifted_combination_rate",
+            "max_stationary_degradation_ratio",
+            "max_drift_degradation_ratio",
         ):
             _require_rate(name, getattr(self, name))
         for name in (
             "max_coefficient_magnitude",
             "max_condition_proxy",
             "impact_absolute_tolerance",
+            "drift_threshold",
         ):
             _require_non_negative(name, getattr(self, name))
         if not isinstance(self.metric, MetricName):
@@ -175,11 +190,15 @@ class AutoUpdatePolicy:
             UpdateTriggerType.MANUAL,
             UpdateTriggerType.API,
         }:
-            # DRIFT_DETECTED is a contract enum value, but neither WO-0001 nor WO-0002
-            # exposes an input-drift signal in R1.0, so an automatic update cannot be
-            # driven by it. Refusing is more honest than pretending to detect drift.
+            # DRIFT_DETECTED is a contract enum value and R1.1 does measure drift, but
+            # nothing in this build *starts* an update from it: the drift evidence is
+            # reported by the strategy evaluation and by every strategy candidate, and
+            # deciding when a drift verdict should trigger a job belongs to the runtime
+            # stream (WO-R11-0003). Refusing keeps the policy honest.
             raise PolicyError(
-                f"auto update trigger {self.trigger_type.value!r} has no detector in R1.0"
+                f"auto update trigger {self.trigger_type.value!r} has no detector that "
+                "starts an update in R1.1; drift is reported by evaluate_strategies and "
+                "by every strategy candidate's evidence"
             )
         if int(self.min_new_actual_measurements) < 1:
             raise PolicyError("min_new_actual_measurements must be >= 1")
@@ -242,6 +261,12 @@ class EngineSettings:
     max_change_events: int = 5_000
     #: Update jobs retained per project (oldest are pruned from state).
     max_jobs_per_project: int = 500
+    #: Epochs of an exponentially weighted SGD run (``forgetting_sgd``/``incremental``).
+    strategy_sgd_epochs: int = 400
+    #: Prior covariance of the recursive estimator's streaming recursion. The reported
+    #: coefficients are the exact solution of the accumulated weighted equations, so the
+    #: prior cannot bias them; it only affects the intermediate recursion.
+    strategy_prior_covariance: float = 1.0e12
     #: Extra user-supplied policy overrides, kept for the technical record.
     notes: dict[str, str] = field(default_factory=dict)
 
@@ -267,6 +292,10 @@ class EngineSettings:
             raise PolicyError("measurement_page_size cannot exceed the contract limit of 1000")
         if float(self.dedupe_window_seconds) < 0:
             raise PolicyError("dedupe_window_seconds must be >= 0")
+        if int(self.strategy_sgd_epochs) < 1:
+            raise PolicyError("strategy_sgd_epochs must be >= 1")
+        if not float(self.strategy_prior_covariance) > 0:
+            raise PolicyError("strategy_prior_covariance must be strictly positive")
 
     def to_dict(self) -> dict[str, Any]:
         document = asdict(self)

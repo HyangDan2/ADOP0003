@@ -125,11 +125,15 @@ def test_performance_degradation_policy_uses_current_error(
     assert decision["evidence"]["active_model_degradation_ratio"] > 0.05
 
 
-def test_policy_rejects_unsupported_strategies() -> None:
+def test_policy_accepts_every_executable_strategy() -> None:
+    """Re-pin for R1.1 (Gate A contract diff §4 f): the streaming strategies run now."""
+
     from backend.core.contracts.enums import UpdateStrategy, UpdateTriggerType
 
-    with pytest.raises(PolicyError):
-        AutoUpdatePolicy(enabled=True, strategy=UpdateStrategy.INCREMENTAL).validate()
+    from backend.modules.adaptive.config import SUPPORTED_STRATEGIES
+
+    for strategy in SUPPORTED_STRATEGIES:
+        assert AutoUpdatePolicy(enabled=True, strategy=strategy).validate().strategy is strategy
     with pytest.raises(PolicyError):
         AutoUpdatePolicy(enabled=True, min_new_actual_measurements=0).validate()
     with pytest.raises(PolicyError):

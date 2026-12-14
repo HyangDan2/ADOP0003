@@ -39,12 +39,43 @@ def test_manual_request_creates_a_queued_job(engine: AdaptiveLearningEngine) -> 
 
 
 @pytest.mark.parametrize("strategy", [UpdateStrategy.INCREMENTAL, UpdateStrategy.WINDOWED])
-def test_unsupported_strategies_are_rejected_with_a_reason(
+def test_streaming_strategies_are_accepted(
     engine: AdaptiveLearningEngine, strategy: UpdateStrategy
 ) -> None:
+    """Re-pin for R1.1 (Gate A contract diff §4 f).
+
+    R1.0 refused ``incremental``/``windowed`` with a 422 that pointed at ADR-0003-01.
+    WO-R11-0001 implements both, so the request is now accepted and the job records the
+    strategy. The explicit-rejection path itself is still exercised by
+    ``test_a_parameter_of_another_strategy_is_rejected`` and
+    ``test_a_rejected_verdict_blocks_the_request``.
+    """
+
+    job = engine.request_update(PROJECT, UpdateRequest(strategy=strategy))
+    assert job.strategy is strategy
+    assert job.status is JobStatus.QUEUED
+    assert engine.get_update_history(PROJECT).total == 1
+
+
+def test_a_parameter_of_another_strategy_is_rejected(engine: AdaptiveLearningEngine) -> None:
     with pytest.raises(ValidationError) as error:
-        engine.request_update(PROJECT, UpdateRequest(strategy=strategy))
-    assert "ADR" in str(error.value)
+        engine.request_update(
+            PROJECT, UpdateRequest(strategy=UpdateStrategy.FULL_RETRAIN, window_size=5)
+        )
+    assert "window_size" in str(error.value)
+    events = [item["event_type"] for item in engine.get_change_history(PROJECT)]
+    assert "UPDATE_STRATEGY_REJECTED" in events
+    assert engine.get_update_history(PROJECT).total == 0
+
+
+def test_a_rejected_verdict_blocks_the_request(engine: AdaptiveLearningEngine) -> None:
+    engine.state.strategy_verdicts["rls"] = {
+        "status": "rejected",
+        "reasons": ["a controlled run diverged"],
+    }
+    with pytest.raises(ValidationError) as error:
+        engine.request_update(PROJECT, UpdateRequest(strategy=UpdateStrategy.RLS))
+    assert "rejected by the controlled comparison" in str(error.value)
     events = [item["event_type"] for item in engine.get_change_history(PROJECT)]
     assert "UPDATE_STRATEGY_REJECTED" in events
     assert engine.get_update_history(PROJECT).total == 0
