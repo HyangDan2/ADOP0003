@@ -31,6 +31,20 @@ Paths (closed network, everything under the working directory by default):
 ``create_app(seed=True)`` seeds one deterministic synthetic sample project (5 factors,
 108 formulations, real ACTUAL measurements, 2 exclusions, one snapshot) only when the
 database has no project yet; ``seed=False`` never writes seed data.
+
+R1.1 runtime (WO-R11-0003)
+--------------------------
+Startup performs, in order: purge of idempotency reservations a crash left unbound →
+WO-0003's interrupted-job recovery (its constructor) → lifecycle ↔ registry
+reconciliation (``LifecycleRegistrySync``: registry-only evidence adopted, one ACTIVE
+model per project, active pointer and prediction-snapshot pointer repaired). The result
+is kept in ``EngineBundle.recovery`` and exposed by ``EngineBundle.runtime_status()``,
+so a reviewer can see the running deployment mode and what the last start repaired
+without reading logs.
+
+``POST /projects/{id}/update-jobs`` goes through ``UpdateRequestIdempotency``: one
+``idempotency_key`` creates one job, a replay returns it, and the key is durable in the
+SQLite ``request_idempotency`` table (schema migration 2).
 """
 
 from __future__ import annotations
@@ -39,7 +53,7 @@ import os
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 
 from backend.core.contracts.entities import ModelVersion
 from backend.modules.adaptive import AdaptiveLearningEngine, PromotionPolicy
@@ -51,8 +65,11 @@ from backend.modules.data import (
     SqliteDataEngine,
     create_sample_project,
 )
+from backend.modules.data.idempotency import UpdateIdempotencyStore
 from backend.modules.regression import ModelRepository, RegressionEngine
 
+from .idempotency import UpdateRequestIdempotency
+from .lifecycle_sync import LifecycleRegistrySync, SyncReport
 from .model_registry import JsonModelRepository
 
 __all__ = [
@@ -92,6 +109,12 @@ class EngineBundle:
     ``create_app`` only requires ``data`` / ``regression`` / ``adaptive`` and a
     ``store`` that answers ``seeded`` and ``uptime_seconds()``; the path bookkeeping
     and the closer are extra facts for the product path (mock bundles leave them out).
+
+    R1.1 adds the two runtime coordinators: ``lifecycle_sync`` (one authoritative
+    lifecycle mirrored into the registry, reconciled on every startup) and
+    ``idempotency`` (``idempotency_key`` → one job, durable). ``recovery`` holds the
+    startup evidence (interrupted jobs recovered by WO-0003, reconciliation report)
+    that :meth:`runtime_status` exposes to the runtime report and the tests.
     """
 
     data: SqliteDataEngine
@@ -102,6 +125,9 @@ class EngineBundle:
     registry: ModelRepository | None = None
     sample: SampleProject | None = None
     closer: Callable[[], None] | None = None
+    lifecycle_sync: LifecycleRegistrySync | None = None
+    idempotency: UpdateRequestIdempotency | None = None
+    recovery: dict[str, Any] = field(default_factory=dict)
     _closed: bool = field(default=False, init=False)
 
     def close(self) -> None:
@@ -110,6 +136,31 @@ class EngineBundle:
         self._closed = True
         if self.closer is not None:
             self.closer()
+
+    def runtime_status(self) -> dict[str, Any]:
+        """JSON-friendly runtime facts (deployment mode, registry, recovery)."""
+
+        data_db = getattr(self.data, "db", None)
+        deployment = (
+            data_db.deployment_info().__dict__ if data_db is not None else None
+        )
+        registry_info = (
+            self.registry.document_info()  # type: ignore[attr-defined]
+            if hasattr(self.registry, "document_info")
+            else None
+        )
+        return {
+            "deployment": deployment,
+            "schema_version": int(data_db.schema_version()) if data_db is not None else None,
+            "journal_mode": str(data_db.journal_mode()) if data_db is not None else None,
+            "model_registry": registry_info,
+            "active_models": dict(getattr(self.adaptive.state, "active", {})),
+            "active_prediction_snapshots": dict(
+                getattr(self.adaptive.state, "active_prediction_snapshot", {})
+            ),
+            "recovered_jobs": list(getattr(self.adaptive.state, "recovered_jobs", [])),
+            "recovery": dict(self.recovery),
+        }
 
 
 def engine_paths() -> EnginePaths:
@@ -166,6 +217,24 @@ def create_engine_bundle(seed: bool = True) -> EngineBundle:
         registry=registry,
         closer=data.close,
     )
+    bundle.lifecycle_sync = LifecycleRegistrySync(
+        adaptive,
+        registry,
+        journal_path=paths.model_registry.parent / "runtime-pointers.json",
+    )
+    bundle.idempotency = UpdateRequestIdempotency(adaptive, UpdateIdempotencyStore(database))
+
+    # Startup recovery, in this order:
+    # 1. drop idempotency reservations a crash left without a job (the key is reusable),
+    # 2. WO-0003 already recovered interrupted RUNNING jobs in its constructor, so its
+    #    state is authoritative — record it and
+    # 3. reconcile lifecycle ↔ registry (adopt registry-only evidence, single ACTIVE,
+    #    pointer/snapshot repair) before any request is served.
+    purged_keys = bundle.idempotency.purge_incomplete()
+    recovery: dict[str, Any] = {
+        "recovered_jobs": list(getattr(adaptive.state, "recovered_jobs", [])),
+        "purged_idempotency_reservations": purged_keys,
+    }
 
     # Seed *before* installing the hooks: the synthetic sample deliberately records
     # PREDICTED rows against an unregistered model id to prove provenance isolation
@@ -174,6 +243,11 @@ def create_engine_bundle(seed: bool = True) -> EngineBundle:
     if seed and not already_populated:
         bundle.sample = create_sample_project(data, name="AMRE synthetic demo")
     status.seeded = already_populated or bundle.sample is not None
+
+    reconciliation: SyncReport = bundle.lifecycle_sync.reconcile()
+    recovery["lifecycle_reconciliation"] = reconciliation.as_dict()
+    recovery["model_registry_migration"] = registry.document_info().get("migration")
+    bundle.recovery = recovery
 
     # Cross-module facts the frozen protocols do not carry (WO-0001 EngineHooks).
     data.hooks = EngineHooks(

@@ -227,8 +227,40 @@ INITIAL_STATEMENTS: Final[tuple[str, ...]] = (
     """,
 )
 
+# ---------------------------------------------------------------------------
+# R1.1 (WO-R11-0003) — runtime tables. Forward-only and additive: an R1.0 database
+# (schema version 1) upgrades in place on open, and no R1.0 table/column changes.
+# ---------------------------------------------------------------------------
+RUNTIME_IDEMPOTENCY_STATEMENTS: Final[tuple[str, ...]] = (
+    # One client idempotency key -> one update job (Gate B §6 a/e, Gate A §6.9).
+    # ``state`` distinguishes a reservation taken before the job exists (crash
+    # window: startup purges it) from a bound key that must answer with its job.
+    """
+    CREATE TABLE IF NOT EXISTS request_idempotency (
+        idempotency_key TEXT PRIMARY KEY,
+        project_id      TEXT NOT NULL,
+        request_digest  TEXT NOT NULL,
+        job_id          TEXT,
+        state           TEXT NOT NULL CHECK (state IN ('RESERVED', 'BOUND')),
+        created_at      TEXT NOT NULL,
+        updated_at      TEXT NOT NULL,
+        CHECK (
+            (state = 'RESERVED' AND job_id IS NULL)
+            OR (state = 'BOUND' AND job_id IS NOT NULL)
+        )
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS ix_idempotency_job ON request_idempotency(job_id)",
+    "CREATE INDEX IF NOT EXISTS ix_idempotency_project ON request_idempotency(project_id, created_at)",
+)
+
 MIGRATIONS: Final[tuple[Migration, ...]] = (
     Migration(version=1, description="initial WO-0001 data engine schema", statements=INITIAL_STATEMENTS),
+    Migration(
+        version=2,
+        description="R1.1 runtime: persistent update-request idempotency keys",
+        statements=RUNTIME_IDEMPOTENCY_STATEMENTS,
+    ),
 )
 
 LATEST_SCHEMA_VERSION: Final[int] = MIGRATIONS[-1].version
@@ -239,4 +271,5 @@ __all__ = [
     "MIGRATIONS",
     "LATEST_SCHEMA_VERSION",
     "INITIAL_STATEMENTS",
+    "RUNTIME_IDEMPOTENCY_STATEMENTS",
 ]

@@ -18,7 +18,9 @@ def test_init_creates_the_database(tmp_path, capsys) -> None:
     code, out = run(capsys, "--db", str(db), "init")
     assert code == 0
     payload = json.loads(out)
-    assert payload["schema_version"] == 1
+    # R1.1 (WO-R11-0003) adds migration 2 (request idempotency table): the schema
+    # version is a re-pin, not a weakened assertion — 1 → 2 is the only change.
+    assert payload["schema_version"] == 2
     assert payload["journal_mode"] == "wal"
     assert db.exists()
 
