@@ -68,13 +68,15 @@ class TestPersistence:
     def test_migrations_are_idempotent(self, db_path) -> None:
         for _ in range(3):
             engine = SqliteDataEngine(db_path)
-            assert engine.db.schema_version() == 1
+            # R1.1 (WO-R11-0003): migration 2 is the request-idempotency table. The
+            # pinned number moved 1 → 2 with that migration, nothing else changed.
+            assert engine.db.schema_version() == 2
             engine.close()
         with Database(db_path) as database:
             rows = database.connection().execute(
                 "SELECT version FROM schema_migrations ORDER BY version"
             ).fetchall()
-            assert [row["version"] for row in rows] == [1]
+            assert [row["version"] for row in rows] == [1, 2]
 
     def test_wal_and_foreign_keys(self, engine) -> None:
         assert engine.db.journal_mode() == "wal"

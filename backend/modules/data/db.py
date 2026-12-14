@@ -18,12 +18,19 @@ from __future__ import annotations
 import os
 import sqlite3
 import threading
+import time
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterator
 
+from .runtime import (
+    DeploymentInfo,
+    SingleProcessGuard,
+    is_locked_error,
+    write_retry_settings,
+)
 from .schema import MIGRATIONS
 
 DEFAULT_BUSY_TIMEOUT_MS = 15_000
@@ -84,11 +91,22 @@ class Database:
         self._connections: list[sqlite3.Connection] = []
         self._keeper: sqlite3.Connection | None = None
         self._closed = False
+        # One writer process per SQLite file (R1.1 runtime, Gate A §6.20). A second
+        # process fails here with an explanation instead of corrupting or silently
+        # losing an update later; re-entrant opens in this process are counted.
+        self._guard: SingleProcessGuard | None = (
+            SingleProcessGuard(self.path) if not self.is_memory else None
+        )
+        self._write_attempts, self._write_backoff = write_retry_settings()
         if self.is_memory:
             # Keeps the shared in-memory database alive after the first thread ends.
             self._keeper = self._connect()
         if migrate:
-            self.migrate()
+            try:
+                self.migrate()
+            except BaseException:
+                self.close()
+                raise
 
     # ------------------------------------------------------------------
     # connections
@@ -174,12 +192,17 @@ class Database:
     # ------------------------------------------------------------------
     @contextmanager
     def write(self) -> Iterator[sqlite3.Connection]:
-        """Atomic write transaction; nested calls become SAVEPOINTs."""
+        """Atomic write transaction; nested calls become SAVEPOINTs.
+
+        An outer transaction acquires the write lock with ``BEGIN IMMEDIATE``; when the
+        lock cannot be taken inside ``busy_timeout`` the acquisition is retried with a
+        bounded, jittered backoff (R1.1 runtime) instead of failing the request.
+        """
         conn = self.connection()
         depth = self._tx.depth
         savepoint = None
         if depth == 0:
-            conn.execute("BEGIN IMMEDIATE")
+            self._begin_immediate(conn)
         else:
             savepoint = f"amre_sp_{depth}"
             conn.execute(f"SAVEPOINT {savepoint}")
@@ -222,6 +245,32 @@ class Database:
     def in_transaction(self) -> bool:
         return self._tx.depth > 0
 
+    def _begin_immediate(self, conn: sqlite3.Connection) -> None:
+        attempts = self._write_attempts
+        delay = self._write_backoff
+        for attempt in range(1, attempts + 1):
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                return
+            except sqlite3.OperationalError as exc:
+                if not is_locked_error(exc) or attempt == attempts:
+                    raise
+                time.sleep(delay * attempt)
+
+    # ------------------------------------------------------------------
+    # deployment mode
+    # ------------------------------------------------------------------
+    def deployment_info(self) -> DeploymentInfo:
+        """How this handle is allowed to run (single process, guarded or explicit)."""
+        if self._guard is not None:
+            return self._guard.info
+        return DeploymentInfo(
+            mode="in-memory",
+            guarded=False,
+            lock_path=None,
+            detail="shared-cache in-memory database; one process by construction",
+        )
+
     # ------------------------------------------------------------------
     # lifecycle
     # ------------------------------------------------------------------
@@ -238,6 +287,9 @@ class Database:
         if self._keeper is not None:
             self._keeper.close()
             self._keeper = None
+        if self._guard is not None:
+            self._guard.release()
+            self._guard = None
 
     def __enter__(self) -> "Database":
         return self

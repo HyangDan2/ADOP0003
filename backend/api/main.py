@@ -113,6 +113,10 @@ def create_app(
     app.state.regression = bundle.regression
     app.state.adaptive = bundle.adaptive
     app.state.paths = bundle.paths
+    # R1.1 runtime coordinators (absent on the reference mock bundle).
+    app.state.lifecycle_sync = getattr(bundle, "lifecycle_sync", None)
+    app.state.idempotency = getattr(bundle, "idempotency", None)
+    app.state.recovery = getattr(bundle, "recovery", None)
 
     origins = [
         origin.strip()

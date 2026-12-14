@@ -7,6 +7,7 @@ checked with identical rules.
 
 from __future__ import annotations
 
+import os
 from datetime import datetime
 from typing import Iterable, Sequence
 
@@ -25,6 +26,28 @@ from backend.core.contracts.enums import (
 )
 
 SUM_TOLERANCE = 1e-6
+
+# R1.1 (WO-R11-0003, Gate B §6 c): an *advisory* band for SUM_100_GROUP diagnostics.
+# 0 (the default) keeps the R1.0 rule exactly — a group sum outside ``SUM_TOLERANCE``
+# is an error. Setting it widens the band in which a deviation is reported as a
+# WARNING (with the deviation in the issue context) instead of invalidating the
+# dataset. The band is an operator choice on purpose: Gate A §6.11 leaves the
+# real-world tolerance unconfirmed and forbids pinning one by default.
+SUM_ADVISORY_TOLERANCE_ENV = "AMRE_SUM_100_ADVISORY_TOLERANCE"
+DEFAULT_SUM_ADVISORY_TOLERANCE = 0.0
+
+
+def sum_advisory_tolerance() -> float:
+    """Advisory deviation band for group sums (0 disables the warning band)."""
+
+    raw = os.environ.get(SUM_ADVISORY_TOLERANCE_ENV)
+    if raw is None or not raw.strip():
+        return DEFAULT_SUM_ADVISORY_TOLERANCE
+    try:
+        value = float(raw)
+    except ValueError:
+        return DEFAULT_SUM_ADVISORY_TOLERANCE
+    return value if value > 0.0 else DEFAULT_SUM_ADVISORY_TOLERANCE
 
 
 def _issue(
@@ -255,26 +278,67 @@ def build_report(
         ]
         if len(group_responses) < 2:
             continue
+        names = {response.response_id: response.name for response in group_responses}
+        shares = {names[response_id]: value for response_id, value in values.items()}
         if len(values) == len(group_responses):
             total = sum(values.values())
-            if abs(total - 100.0) > SUM_TOLERANCE:
-                issues.append(
-                    _issue(
-                        "sum_100_group_mismatch",
-                        ValidationSeverity.ERROR,
-                        f"group {group_id!r} sums to {total:.4f}, not 100",
-                        combination_id=combination_id,
-                        context={"group_id": group_id, "total": total},
+            deviation = total - 100.0
+            if abs(deviation) > SUM_TOLERANCE:
+                advisory = sum_advisory_tolerance()
+                context = {
+                    "group_id": group_id,
+                    "total": total,
+                    "deviation": deviation,
+                    "tolerance": SUM_TOLERANCE,
+                    "advisory_tolerance": advisory,
+                    "measured": len(values),
+                    "expected": len(group_responses),
+                    "responses": shares,
+                }
+                if advisory > SUM_TOLERANCE and abs(deviation) <= advisory:
+                    # Inside the operator's advisory band: report it, keep the
+                    # dataset valid, and carry the numbers instead of a bare pass.
+                    issues.append(
+                        _issue(
+                            "sum_100_group_deviation",
+                            ValidationSeverity.WARNING,
+                            f"group {group_id!r} sums to {total:.6f} "
+                            f"(deviation {deviation:+.6f}) — inside the advisory band "
+                            f"of {advisory:g}; treat as a rounding/diagnostic signal",
+                            combination_id=combination_id,
+                            context=context,
+                        )
                     )
-                )
+                else:
+                    issues.append(
+                        _issue(
+                            "sum_100_group_mismatch",
+                            ValidationSeverity.ERROR,
+                            f"group {group_id!r} sums to {total:.4f}, not 100 "
+                            f"(deviation {deviation:+.4f})",
+                            combination_id=combination_id,
+                            context=context,
+                        )
+                    )
         else:
+            missing = [
+                response.name
+                for response in group_responses
+                if response.response_id not in values
+            ]
             issues.append(
                 _issue(
                     "sum_100_group_incomplete",
                     ValidationSeverity.INFO,
                     f"group {group_id!r} is not fully measured for this combination",
                     combination_id=combination_id,
-                    context={"group_id": group_id, "measured": len(values), "expected": len(group_responses)},
+                    context={
+                        "group_id": group_id,
+                        "measured": len(values),
+                        "expected": len(group_responses),
+                        "measured_responses": sorted(shares),
+                        "missing_responses": missing,
+                    },
                 )
             )
 
@@ -359,4 +423,4 @@ def merge_reports(
     )
 
 
-__all__ = ["build_report", "merge_reports", "SUM_TOLERANCE"]
+__all__ = ["build_report", "merge_reports", "SUM_TOLERANCE", "sum_advisory_tolerance"]
