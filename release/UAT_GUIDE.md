@@ -3,7 +3,7 @@
 - 대상: Overlord(향단이) UAT 및 운영 담당자
 - 후보: **R1.0-rc** / 제품 SHA `20e96fc8af5ed12cb0ef2cddc75813f50e07d953`
 - 패키지: `adop0003-amre-R1.0-rc-20e96fc-linux-x86_64-py312.tar.gz`
-  (SHA-256 `ae01fcf14276fed77add77b2836bcc31b5539188c520a6d6863ded1f731ddf2e`)
+  (SHA-256 `412c6756f01ebe2dda7ac8c42b351e7df5751cbcd180489bdd3d5703fcb0e870`)
 - 이 문서는 UAT 수행 절차와 기록 양식만 정의한다. **UAT 승인 권한은 Overlord에 있으며**, 이 안내서나
   엔지니어링 클로저가 승인을 대신하지 않는다.
 

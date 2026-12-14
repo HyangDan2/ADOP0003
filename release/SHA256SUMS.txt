@@ -2,19 +2,19 @@
 # product candidate: 20e96fc8af5ed12cb0ef2cddc75813f50e07d953
 # release: R1.0-rc (Release Candidate, 2026-12-14)
 #
-# Delivered binaries are not committed (76 MiB / 928 KiB). Their hashes:
-#   ae01fcf14276fed77add77b2836bcc31b5539188c520a6d6863ded1f731ddf2e  adop0003-amre-R1.0-rc-20e96fc-linux-x86_64-py312.tar.gz (79,919,885 B)
-#   01407e530493432dbaec2c0bfd3150198910645932f68facd5f9bd3e61092b0d  evidence-rc.tar.gz
+# Delivered binaries are not committed (76 MiB / 919 KiB). Their hashes:
+#   412c6756f01ebe2dda7ac8c42b351e7df5751cbcd180489bdd3d5703fcb0e870  adop0003-amre-R1.0-rc-20e96fc-linux-x86_64-py312.tar.gz (79,919,846 B)
+#   2e458c89613de94b0392901a012d93b3ba580a89d1bf5dd609c610b7eed7a5b3  evidence-rc.tar.gz (940,664 B)
 # The package carries its own SHA256SUMS.txt for its 282 files.
 #
 fa78ecfeb67d8b8d94c9df697b85a7a0ea89c99dc0c6c2cf0ba7dd94733f2a78  release/USER_MANUAL.md
-622a13f60702d02efb5b6211eaf23f03a49af6af2fabe3d959a3ce515ed5a874  release/RELEASE_MANIFEST.md
-4441ad441dfb34ddaf3686334de396776965e473467d9997690f00fd374198f9  release/CLOSURE_REPORT.md
-08ea4bbf2e1a7d81a4d5d570ca2b5676beddee5ead61626892ec258982078b80  release/UAT_GUIDE.md
+02aa35797a181193fb2a37504670d5d9dd363609e68ad651503240bdb618dbc7  release/RELEASE_MANIFEST.md
+6e6436b37015f41b3051dee93358f051167053c8e7b85a7ba824f6b14f9bea76  release/CLOSURE_REPORT.md
+65062935c9588894ac0b5b8bd8c59748a0f0a4ddc097f20bace2907d98ef542e  release/UAT_GUIDE.md
 edeaefc80efc44cce9cc6bcbf6244da8cca0b86eea23e97179767f584a4f728f  release/package/install.sh
 b145493d2ad02eabb99a34941798952a8061593add2800d1c86f61e4f9f42a7d  release/package/start.sh
 ef423e333f0a7b60ac107d24a31d00a67a925bce5b9a5f4afe70872ed2ab1e76  release/package/README-OFFLINE.md
-ede0d4fa3a28089ea95064260d17f00cfddc872467edfe81c5e9b07b4b75303c  scripts/build_rc_package.py
+c3b9cf4e5c26474fcfb6fcd4f3a01b3309b8a4bc223cd8514aff3a204bbd6da8  scripts/build_rc_package.py
 4e33fe5cebc6b6345b5e2824871b60889d02b57b0f1af0fa9b98f5700ebb76fd  scripts/offline_server.py
 f21fb323f0567b6c6c544e59959ebfcaa4914138a7dae5df1dcbc4e75cdfc8c7  scripts/rc/verify_offline.sh
 c21f8261aae1040f47a9a3e602078f175878c167513e6838b19e202e06b79c0b  scripts/rc/rc_smoke.py

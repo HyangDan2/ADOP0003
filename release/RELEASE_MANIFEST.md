@@ -12,14 +12,14 @@
 | 항목 | 값 |
 | --- | --- |
 | 패키지 파일 | `adop0003-amre-R1.0-rc-20e96fc-linux-x86_64-py312.tar.gz` |
-| 크기 | 79,919,885 bytes (76.2 MiB) |
-| **SHA-256** | `ae01fcf14276fed77add77b2836bcc31b5539188c520a6d6863ded1f731ddf2e` |
+| 크기 | 79,919,846 bytes (76.2 MiB) |
+| **SHA-256** | `412c6756f01ebe2dda7ac8c42b351e7df5751cbcd180489bdd3d5703fcb0e870` |
 | 패키지 내 파일 수 | 282 (제품 트리 239 · wheel 27 · 런처/스크립트/문서 16) |
 | 전달 위치(작업 환경) | `/workspace/artifacts/adop0003-r1.0-rc/out/adop0003-amre-R1.0-rc-20e96fc-linux-x86_64-py312.tar.gz` |
-| 검증 증거 번들 | `/workspace/artifacts/adop0003-r1.0-rc/evidence-rc.tar.gz`<br>SHA-256 `01407e530493432dbaec2c0bfd3150198910645932f68facd5f9bd3e61092b0d` (928 KiB) |
+| 검증 증거 번들 | `/workspace/artifacts/adop0003-r1.0-rc/evidence-rc.tar.gz`<br>SHA-256 `2e458c89613de94b0392901a012d93b3ba580a89d1bf5dd609c610b7eed7a5b3` (940,664 B) |
 | 검증 증거 원본 | `/workspace/artifacts/adop0003-r1.0-rc/evidence-final/` |
 
-> 패키지·증거 번들은 76 MiB / 928 KiB 바이너리라 `beta` 저장소에 커밋하지 않았다(공개 저장소,
+> 패키지·증거 번들은 76 MiB / 919 KiB 바이너리라 `beta` 저장소에 커밋하지 않았다(공개 저장소,
 > 저장소 크기·이력 오염 방지). 위 SHA-256으로 전달물 무결성을 확인하고, §5의 빌드 절차로 동일
 > 아티팩트를 재생성할 수 있다. `release/SHA256SUMS.txt`에 릴리스 문서와 아티팩트 해시를 함께 둔다.
 

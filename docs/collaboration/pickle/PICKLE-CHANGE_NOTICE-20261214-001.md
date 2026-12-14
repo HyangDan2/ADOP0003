@@ -21,7 +21,7 @@
 | --- | --- |
 | ACK 등록 | `PICKLE-ACK-20261214-001` (`beta` `67584d8`) |
 | 제품 후보 고정 | `20e96fc…` — 패키지 `app/`이 `git archive 20e96fc`와 바이트 동일(239 파일) |
-| 오프라인 패키지 | 76.2 MiB, SHA-256 `ae01fc…1ddf2e`, 282 파일 |
+| 오프라인 패키지 | 76.2 MiB, SHA-256 `412c67…e870`, 282 파일 |
 | User Manual | `release/USER_MANUAL.md` (패키지 내 동일) |
 | Release 산출물 | Manifest · SHA-256 목록 · Closure Report · UAT 안내서 (`release/`) |
 | 폐쇄망 설치 | PASS — `pip --no-index`, 인덱스 조회 0건 |
@@ -45,8 +45,8 @@
 | 산출물 | 경로 |
 | --- | --- |
 | 패키지 | `/workspace/artifacts/adop0003-r1.0-rc/out/adop0003-amre-R1.0-rc-20e96fc-linux-x86_64-py312.tar.gz` |
-| 패키지 해시 | 같은 디렉터리 `*.tar.gz.sha256` (SHA-256 `ae01fcf14276fed77add77b2836bcc31b5539188c520a6d6863ded1f731ddf2e`) |
-| 검증 증거 번들 | `/workspace/artifacts/adop0003-r1.0-rc/evidence-rc.tar.gz` (SHA-256 `01407e…292b0d`, 928 KiB) |
+| 패키지 해시 | 같은 디렉터리 `*.tar.gz.sha256` (SHA-256 `412c6756f01ebe2dda7ac8c42b351e7df5751cbcd180489bdd3d5703fcb0e870`) |
+| 검증 증거 번들 | `/workspace/artifacts/adop0003-r1.0-rc/evidence-rc.tar.gz` (SHA-256 `2e458c…a5b3`, 919 KiB) |
 | 검증 증거 원본 | `/workspace/artifacts/adop0003-r1.0-rc/evidence-final/` (로그·스모크 JSON·스크린샷·소켓 감사) |
 | User Manual | `release/USER_MANUAL.md` |
 | Release Manifest | `release/RELEASE_MANIFEST.md` |
@@ -55,7 +55,7 @@
 | UAT 안내서 | `release/UAT_GUIDE.md` |
 | 빌드/검증 도구 | `scripts/build_rc_package.py`, `scripts/offline_server.py`, `scripts/rc/*`, `release/package/*` |
 
-패키지·증거 번들은 76 MiB / 928 KiB 바이너리라 공개 `beta` 저장소에 커밋하지 않았다. 전달은 위 작업
+패키지·증거 번들은 76 MiB / 919 KiB 바이너리라 공개 `beta` 저장소에 커밋하지 않았다. 전달은 위 작업
 환경 경로로 하고, 무결성은 위 SHA-256으로 확인한다. 동일 아티팩트는 `scripts/build_rc_package.py`로
 재생성할 수 있다(절차는 Manifest §5).
 
@@ -145,7 +145,7 @@ pip 인덱스 조회 0건.
 
 ## 8. 다음 단계 제안
 
-1. Acting PO가 후보(`20e96fc`)와 패키지(SHA-256 `ae01fc…`)를 인수하고 Release Audit을 진행한다.
+1. Acting PO가 후보(`20e96fc`)와 패키지(SHA-256 `412c67…`)를 인수하고 Release Audit을 진행한다.
 2. Muse는 실행 가능한 경로가 확보되면 이 패키지·증거 번들로 동일 항목을 독립 검증한다. 재현 명령은
    Closure Report §8에 있다.
 3. Overlord UAT은 `release/UAT_GUIDE.md`의 15개 시나리오로 수행하고, UAT-15(폐쇄망 실기기)에서 최종
@@ -157,8 +157,8 @@ pip 인덱스 조회 0건.
 - ACK: `docs/collaboration/pickle/PICKLE-ACK-20261214-001.md` (`beta` `67584d8`)
 - 오더: `docs/collaboration/po/PO-WORK_ORDER-20261214-001.md` (`2cc1078`), `PO-SCOPE_ACK-20261214-001.md` (`4ff93dc`)
 - 제품 후보: `20e96fc8af5ed12cb0ef2cddc75813f50e07d953`
-- 패키지: `adop0003-amre-R1.0-rc-20e96fc-linux-x86_64-py312.tar.gz` — SHA-256 `ae01fcf14276fed77add77b2836bcc31b5539188c520a6d6863ded1f731ddf2e`
-- 증거 번들: `evidence-rc.tar.gz` — SHA-256 `01407e530493432dbaec2c0bfd3150198910645932f68facd5f9bd3e61092b0d`
+- 패키지: `adop0003-amre-R1.0-rc-20e96fc-linux-x86_64-py312.tar.gz` — SHA-256 `412c6756f01ebe2dda7ac8c42b351e7df5751cbcd180489bdd3d5703fcb0e870`
+- 증거 번들: `evidence-rc.tar.gz` — SHA-256 `2e458c89613de94b0392901a012d93b3ba580a89d1bf5dd609c610b7eed7a5b3`
 - 증거 원본: `evidence-final/{environment.txt,product-tree-equality.txt,logs/,smoke-full.json,smoke-persist.json,ui.json,ui_shots/,sockets-*.json}`
 - 산출물: `release/USER_MANUAL.md` · `release/RELEASE_MANIFEST.md` · `release/SHA256SUMS.txt` · `release/CLOSURE_REPORT.md` · `release/UAT_GUIDE.md`
 - 재현: `bash scripts/rc/verify_offline.sh <archive> <evidence-dir> 8021`

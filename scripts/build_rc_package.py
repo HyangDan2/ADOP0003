@@ -150,6 +150,8 @@ def main(argv: list[str] | None = None) -> int:
         shutil.copy2(REPO / "scripts" / "rc" / "socket_audit.py", rc_dir / "socket_audit.py")
         shutil.copy2(REPO / "scripts" / "rc" / "verify_offline.sh", rc_dir / "verify_offline.sh")
         os.chmod(rc_dir / "verify_offline.sh", 0o755)
+        for name in ("rc_smoke.py", "rc_ui_check.py", "socket_audit.py"):
+            os.chmod(rc_dir / name, 0o755)
         shutil.copy2(
             REPO / "scripts" / "rc" / "netguard" / "sitecustomize.py",
             rc_dir / "netguard" / "sitecustomize.py",

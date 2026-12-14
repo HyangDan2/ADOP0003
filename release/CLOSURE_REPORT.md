@@ -31,13 +31,13 @@ Gate B에서 통합된 제품 후보(`20e96fc`)를 **폐쇄망에서 설치·기
 
 | 산출물 | 위치 | 내용 |
 | --- | --- | --- |
-| 오프라인 패키지 | `/workspace/artifacts/adop0003-r1.0-rc/out/adop0003-amre-R1.0-rc-20e96fc-linux-x86_64-py312.tar.gz` | 76.2 MiB, SHA-256 `ae01fc…1ddf2e` |
+| 오프라인 패키지 | `/workspace/artifacts/adop0003-r1.0-rc/out/adop0003-amre-R1.0-rc-20e96fc-linux-x86_64-py312.tar.gz` | 76.2 MiB, SHA-256 `412c67…e870` |
 | Release Manifest | `release/RELEASE_MANIFEST.md` | 아티팩트·해시·구성·빌드·검증 요약 |
 | SHA-256 목록 | `release/SHA256SUMS.txt` | 릴리스 문서 + 아티팩트 + 증거 번들 |
 | User Manual | `release/USER_MANUAL.md` (패키지 내 동일) | 설치·기동·화면별 업무 흐름·환경변수·트러블슈팅·검증 상태 |
 | UAT 안내서 | `release/UAT_GUIDE.md` | UAT 시나리오·기대결과·기록 양식 |
 | Closure Report | 이 문서 | 방법·결과·제한·미해결 |
-| 검증 증거 번들 | `/workspace/artifacts/adop0003-r1.0-rc/evidence-rc.tar.gz` | 로그·스모크 JSON·스크린샷·소켓 감사 (928 KiB) |
+| 검증 증거 번들 | `/workspace/artifacts/adop0003-r1.0-rc/evidence-rc.tar.gz` | 로그·스모크 JSON·스크린샷·소켓 감사 (940,664 B) |
 | ACK | `docs/collaboration/pickle/PICKLE-ACK-20261214-001.md` | 오더 인수 |
 | RC 준비 보고 | `docs/collaboration/pickle/PICKLE-CHANGE_NOTICE-20261214-001.md` | `beta` 회신 |
 
