@@ -20,6 +20,7 @@ The eleven-step workflow is orchestrated by :class:`UpdateOrchestrator`
 from __future__ import annotations
 
 import hashlib
+import math
 import threading
 from dataclasses import replace as dataclass_replace
 from datetime import datetime, timezone
@@ -68,6 +69,7 @@ from backend.core.contracts.enums import (
     ModelLifecycleStatus,
     PromotionDecisionType,
     StepStatus,
+    UpdateStrategy,
     UpdateTriggerType,
 )
 from backend.core.contracts.errors import (
@@ -110,6 +112,18 @@ from .records import (
     WorkflowTrace,
 )
 from .state import AdaptiveState, StateRepository
+from .strategies import (
+    DesignBasis,
+    StrategyError,
+    build_design_basis,
+    degradation_ratio,
+    detect_drift,
+    finite_number,
+    fit_strategy,
+    materialise_strategy_model,
+    resolve_strategy_parameters,
+    run_controlled_comparison,
+)
 
 PREDICTION_SNAPSHOT_PREFIX = "psnp"
 DEFAULT_TRIGGER_REASON = {
@@ -744,6 +758,278 @@ class AdaptiveLearningEngine:
         return report
 
     # ------------------------------------------------------------------
+    # WO-R11-0001 — streaming strategies
+    # ------------------------------------------------------------------
+    def _strategy_basis(
+        self, model: ModelVersion, response_ids: Sequence[str]
+    ) -> DesignBasis:
+        """Rebuild the model's design basis in observation order for a replay."""
+
+        return build_design_basis(
+            model=model,
+            factors=self.data.list_factors(model.project_id),
+            combinations=self._list_combinations(model.project_id, included_only=True),
+            measurements=self._list_actual_measurements(model.project_id),
+            response_ids=response_ids,
+        )
+
+    def _strategy_candidate(
+        self,
+        job: UpdateJob,
+        *,
+        reference: ModelVersion,
+        base: ModelVersion | None,
+        snapshot_id: str | None,
+    ) -> tuple[ModelVersion, dict[str, Any]]:
+        """Estimate a streaming strategy and turn it into a CANDIDATE model version.
+
+        The full-retrain reference is fitted first (it is the basis' source and the
+        fallback), then the strategy replays the same ordered rows. Anything that makes
+        the strategy unusable — a diverged run, an ill-conditioned design, an accuracy
+        drift beyond the Gate A bound, a materialisation the regression engine refuses
+        — falls back to the reference **with an explicit change event and evidence**;
+        the update never silently becomes something other than what was requested
+        (Gate A §6.10).
+        """
+
+        parameters = resolve_strategy_parameters(
+            job.strategy,
+            forgetting_factor=job.forgetting_factor,
+            window_size=job.window_size,
+            learning_rate=job.learning_rate,
+            epochs=self.settings.strategy_sgd_epochs,
+            prior_covariance=self.settings.strategy_prior_covariance,
+        )
+        response_ids = [entry.response_id for entry in reference.response_schema]
+        evidence: dict[str, Any] = {
+            "strategy": job.strategy.value,
+            "parameters": parameters.to_dict(),
+            "fallback": False,
+            "reference_model_version_id": reference.model_version_id,
+        }
+
+        def fall_back(reason: str, **extra: Any) -> tuple[ModelVersion, dict[str, Any]]:
+            evidence.update({**extra, "fallback": True, "fallback_reason": reason})
+            self.state.append_event(
+                project_id=job.project_id,
+                event_type="UPDATE_STRATEGY_FALLBACK",
+                message=(
+                    f"strategy {job.strategy.value} fell back to the full-retrain "
+                    f"reference: {reason}"
+                ),
+                job_id=job.job_id,
+                model_version_id=reference.model_version_id,
+                base_model_version_id=base.model_version_id if base else None,
+                detail=dict(evidence),
+            )
+            return reference, evidence
+
+        if base is None:
+            return fall_back(
+                "a streaming strategy needs an active champion to update; the first "
+                "model is always a full retrain"
+            )
+        try:
+            basis = self._strategy_basis(reference, response_ids)
+        except ValidationError as exc:
+            return fall_back(f"the replay basis could not be rebuilt: {exc.message}")
+        reference_fit = fit_strategy(
+            UpdateStrategy.FULL_RETRAIN,
+            basis,
+            resolve_strategy_parameters(UpdateStrategy.FULL_RETRAIN),
+        )
+        drift: dict[str, Any] = {"detected": False, "kind": "unavailable"}
+        try:
+            drift = detect_drift(
+                basis,
+                reference_fit.coefficients,
+                threshold=self.policy.drift_threshold,
+            ).to_dict()
+        except StrategyError as exc:
+            drift = {"detected": False, "kind": "unavailable", "reason": str(exc)}
+
+        try:
+            fit = fit_strategy(job.strategy, basis, parameters)
+        except StrategyError as exc:
+            return fall_back(f"the strategy could not be estimated: {exc}", drift=drift)
+        ratio = degradation_ratio(fit, reference_fit)
+        numerical = {
+            "condition_number": finite_number(fit.condition_number),
+            "condition_number_finite": math.isfinite(fit.condition_number),
+            "rank_deficient": fit.info.rank_deficient,
+            "numerical_rank": fit.info.numerical_rank,
+            "design_parameters": basis.n_parameters,
+            "diverged": fit.diverged,
+            "message": fit.info.message,
+            "recursion_delta": finite_number(fit.info.recursion_delta),
+            "degradation_vs_reference": finite_number(ratio),
+            "degradation_finite": ratio is not None and math.isfinite(ratio),
+            "drift": drift,
+        }
+        diagnostics = {
+            "strategy": job.strategy.value,
+            "parameters": parameters.to_dict(),
+            "numerical": numerical,
+            "rows_used": fit.rows_used,
+            "features": basis.n_features,
+            "columns": list(basis.columns),
+            "strategy_rmse": fit.macro.get("rmse"),
+            "reference_rmse": reference_fit.macro.get("rmse"),
+            "reference_model_version_id": reference.model_version_id,
+            "coefficient_digest": fit.digest(),
+            "computed_by": "backend/modules/adaptive/strategies.py",
+        }
+        evidence.update(
+            {
+                "rows_used": fit.rows_used,
+                "features": basis.n_features,
+                "strategy_rmse": finite_number(fit.macro.get("rmse")),
+                "reference_rmse": finite_number(reference_fit.macro.get("rmse")),
+                "degradation_vs_reference": finite_number(ratio),
+                "rank_deficient": fit.info.rank_deficient,
+                "condition_number": finite_number(fit.condition_number),
+                "coefficient_digest": fit.digest(),
+                "drift": drift,
+                "fit_seconds": round(fit.seconds, 6),
+                "numerical": numerical,
+            }
+        )
+        problems: list[str] = []
+        if fit.diverged:
+            problems.append(f"the run diverged ({fit.info.message})")
+        condition = fit.condition_number
+        if not math.isfinite(condition) or condition > self.policy.max_condition_proxy:
+            problems.append(
+                f"the design's condition number {condition:.6g} exceeds the policy bound"
+            )
+        drifting = bool(drift.get("detected"))
+        limit = (
+            self.policy.max_drift_degradation_ratio
+            if drifting
+            else self.policy.max_stationary_degradation_ratio
+        )
+        if ratio is None or not math.isfinite(ratio) or ratio > limit:
+            problems.append(
+                f"accuracy is {ratio:.4%} worse than the full-retrain reference "
+                f"(bound {limit:.2%} for {'drifting' if drifting else 'stationary'} data)"
+                if ratio is not None
+                else "the strategy produced no comparable accuracy"
+            )
+        if problems:
+            return fall_back("; ".join(problems), **evidence)
+        try:
+            candidate = materialise_strategy_model(
+                self.regression,
+                reference=reference,
+                basis=basis,
+                fit=fit,
+                strategy=job.strategy,
+                parent_model_version_id=base.model_version_id,
+                snapshot_id=snapshot_id,
+                diagnostics=diagnostics,
+            )
+        except AMREError as exc:
+            return fall_back(
+                f"the strategy coefficients could not be registered ({(exc.code.value if hasattr(exc, 'code') else 'error')}: {exc})",
+                **evidence,
+            )
+        evidence["candidate_model_version_id"] = candidate.model_version_id
+        self.state.append_event(
+            project_id=job.project_id,
+            event_type="STRATEGY_CANDIDATE_CREATED",
+            message=(
+                f"strategy {job.strategy.value} produced candidate "
+                f"{candidate.version_label} from {fit.rows_used} replayed row(s)"
+            ),
+            job_id=job.job_id,
+            model_version_id=candidate.model_version_id,
+            base_model_version_id=base.model_version_id,
+            detail={
+                "strategy": job.strategy.value,
+                "parameters": parameters.to_dict(),
+                "degradation_vs_reference": ratio,
+                "condition_number": fit.condition_number,
+                "drift": drift,
+            },
+        )
+        return candidate, evidence
+
+    def evaluate_strategies(
+        self,
+        *,
+        rows: int = 96,
+        seed: int = 42,
+        noise: float = 0.30,
+        project_id: str | None = None,
+        persist: bool = True,
+    ) -> dict[str, Any]:
+        """Run the controlled comparison and record which strategies are proven.
+
+        Only synthetic streams are used (no project data), and the verdicts are stored in
+        the engine state: a strategy recorded as ``rejected`` is refused by
+        ``request_update`` until the comparison is run again, so a strategy that failed
+        its own evidence can never be requested back into production by accident.
+        """
+
+        if project_id is not None:
+            self.data.get_project(project_id)
+        report = run_controlled_comparison(rows=rows, seed=seed, noise=noise)
+        if persist:
+            with self._lock:
+                self.state.strategy_verdicts = {
+                    name: dict(verdict) for name, verdict in report["verdicts"].items()
+                }
+                self.state.strategy_report = {
+                    key: report[key]
+                    for key in (
+                        "generated_at",
+                        "synthetic",
+                        "reference_strategy",
+                        "rows",
+                        "seed",
+                        "noise",
+                        "criteria",
+                        "note",
+                    )
+                    if key in report
+                }
+                if project_id is not None:
+                    self.state.append_event(
+                        project_id=project_id,
+                        event_type="STRATEGY_COMPARISON_EVALUATED",
+                        message=
+                        (
+                            "controlled stationary/drift comparison: "
+                            + ", ".join(
+                                f"{name}={verdict['status']}"
+                                for name, verdict in report["verdicts"].items()
+                            )
+                        ),
+                        detail={"verdicts": report["verdicts"]},
+                    )
+                self._save()
+        return report
+
+    def get_strategy_verdicts(self) -> dict[str, dict[str, Any]]:
+        with self._lock:
+            return {
+                name: dict(verdict) for name, verdict in self.state.strategy_verdicts.items()
+            }
+
+    def get_strategy_report(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "report": dict(self.state.strategy_report),
+                "verdicts": {
+                    name: dict(verdict)
+                    for name, verdict in self.state.strategy_verdicts.items()
+                },
+                "supported_strategies": sorted(
+                    item.value for item in SUPPORTED_STRATEGIES
+                ),
+            }
+
+    # ------------------------------------------------------------------
     # AdaptiveEngineProtocol — jobs (A01)
     # ------------------------------------------------------------------
     def request_update(self, project_id: str, payload: UpdateRequest) -> UpdateJob:
@@ -754,25 +1040,76 @@ class AdaptiveLearningEngine:
                     project_id=project_id,
                     event_type="UPDATE_STRATEGY_REJECTED",
                     message=(
-                        f"strategy {payload.strategy.value} is not supported in R1.0; "
-                        "see ADR-0003-01"
+                        f"strategy {payload.strategy.value} is not executable in this build"
                     ),
                     detail={"strategy": payload.strategy.value},
                 )
                 self._save()
                 raise ValidationError(
-                    f"update strategy {payload.strategy.value!r} is not supported in R1.0; "
-                    "only full_retrain (or the challenger alias) can train a candidate "
-                    "(see backend/modules/adaptive/ADR.md)"
+                    f"update strategy {payload.strategy.value!r} is not executable in this "
+                    "build; see backend/modules/adaptive/ADR.md (§7, R1.1 re-review)"
+                )
+            try:
+                parameters = resolve_strategy_parameters(
+                    payload.strategy,
+                    forgetting_factor=payload.forgetting_factor,
+                    window_size=payload.window_size,
+                    learning_rate=payload.learning_rate,
+                    epochs=self.settings.strategy_sgd_epochs,
+                    prior_covariance=self.settings.strategy_prior_covariance,
+                )
+            except ValidationError as exc:
+                self.state.append_event(
+                    project_id=project_id,
+                    event_type="UPDATE_STRATEGY_REJECTED",
+                    message=exc.message,
+                    detail={
+                        "strategy": payload.strategy.value,
+                        "forgetting_factor": payload.forgetting_factor,
+                        "window_size": payload.window_size,
+                        "learning_rate": payload.learning_rate,
+                        "reason": "invalid parameters for this strategy",
+                    },
+                )
+                self._save()
+                raise
+            verdict = self.state.strategy_verdicts.get(payload.strategy.value)
+            if verdict is not None and verdict.get("status") == "rejected":
+                reasons = "; ".join(verdict.get("reasons") or []) or "see the strategy report"
+                self.state.append_event(
+                    project_id=project_id,
+                    event_type="UPDATE_STRATEGY_REJECTED",
+                    message=(
+                        f"strategy {payload.strategy.value} was rejected by its controlled "
+                        f"comparison: {reasons}"
+                    ),
+                    detail={
+                        "strategy": payload.strategy.value,
+                        "verdict": verdict,
+                    },
+                )
+                self._save()
+                raise ValidationError(
+                    f"update strategy {payload.strategy.value!r} was rejected by the "
+                    f"controlled comparison recorded for this deployment: {reasons}. "
+                    "Re-evaluate it with AdaptiveLearningEngine.evaluate_strategies after "
+                    "the cause is understood; other strategies (full_retrain included) "
+                    "remain available"
                 )
             base = self._base_model(project_id, payload.base_model_version_id)
             fingerprint = self._dataset_fingerprint(project_id)
-            key = self._request_fingerprint(project_id, payload, base, fingerprint)
+            key = (
+                f"idempotency:{payload.idempotency_key}"
+                if payload.idempotency_key
+                else self._request_fingerprint(project_id, payload, base, fingerprint, parameters)
+            )
 
             existing_id = self.state.idempotency.get(key)
             if existing_id:
                 existing = self.state.jobs.get(existing_id)
-                if existing is not None and self._is_duplicate(existing):
+                if existing is not None and (
+                    payload.idempotency_key is not None or self._is_duplicate(existing)
+                ):
                     self.state.append_event(
                         project_id=project_id,
                         event_type="UPDATE_DEDUPLICATED",
@@ -783,7 +1120,10 @@ class AdaptiveLearningEngine:
                         job_id=existing.job_id,
                         model_version_id=existing.candidate_model_id,
                         base_model_version_id=existing.base_model_version_id,
-                        detail={"existing_status": existing.status.value},
+                        detail={
+                            "existing_status": existing.status.value,
+                            "idempotency_key": payload.idempotency_key,
+                        },
                     )
                     self._save()
                     return existing
@@ -799,6 +1139,10 @@ class AdaptiveLearningEngine:
                 requested_at=self._now(),
                 base_model_version_id=base.model_version_id if base else None,
                 auto_promote=payload.auto_promote,
+                idempotency_key=payload.idempotency_key,
+                forgetting_factor=parameters.forgetting_factor,
+                window_size=parameters.window_size,
+                learning_rate=parameters.learning_rate,
                 progress=0.0,
                 steps=[],
                 notes=payload.notes,
@@ -854,6 +1198,7 @@ class AdaptiveLearningEngine:
         payload: UpdateRequest,
         base: ModelVersion | None,
         fingerprint: DatasetFingerprint,
+        parameters: Any | None = None,
     ) -> str:
         """Identity of one update event (A01 duplicate-execution prevention)."""
 
@@ -862,6 +1207,9 @@ class AdaptiveLearningEngine:
                 "project_id": project_id,
                 "trigger_type": payload.trigger_type.value,
                 "strategy": payload.strategy.value,
+                "strategy_parameters": (
+                    parameters.to_dict() if parameters is not None else None
+                ),
                 "base_model_version_id": base.model_version_id if base else None,
                 "auto_promote": payload.auto_promote,
                 "notes": payload.notes,

@@ -217,9 +217,15 @@ class PromotionGate:
                 f"largest |coefficient| {magnitude:.6g} exceeds the policy bound",
                 code,
             )
-        non_zero = [abs(term.coefficient) for term in candidate.coefficients.terms if abs(term.coefficient) > 1e-12]
+        non_zero = [
+            abs(term.coefficient)
+            for term in candidate.coefficients.terms
+            if abs(term.coefficient) > 1e-12
+        ]
         spread = (max(non_zero) / min(non_zero)) if len(non_zero) > 1 else 1.0
-        if spread > self.policy.max_condition_proxy:
+        strategy_numerical = self._strategy_numerical(candidate)
+        rank_deficient = bool(strategy_numerical.get("rank_deficient")) if strategy_numerical else False
+        if spread > self.policy.max_condition_proxy and not rank_deficient:
             return _failed(
                 "numerical_stability",
                 spread,
@@ -239,6 +245,33 @@ class PromotionGate:
                 "candidate evaluation has no finite RMSE",
                 code,
             )
+        strategy = self._check_strategy_evidence(candidate)
+        if strategy is not None:
+            if not strategy.passed:
+                return strategy
+            return _passed(
+                "numerical_stability",
+                {
+                    "max_abs_coefficient": magnitude,
+                    "spread": spread,
+                    **(strategy.actual if isinstance(strategy.actual, dict) else {}),
+                },
+                {
+                    "max_abs_coefficient": self.policy.max_coefficient_magnitude,
+                    "spread": self.policy.max_condition_proxy,
+                    **(strategy.threshold if isinstance(strategy.threshold, dict) else {}),
+                },
+                "coefficients are finite and bounded; the strategy's numerical evidence "
+                "is within its guard"
+                + (
+                    "; the design is rank deficient, so the minimum-norm solution's "
+                    "near-zero coefficients are expected and the spread heuristic is not "
+                    "applied"
+                    if rank_deficient
+                    else ""
+                ),
+                code,
+            )
         return _passed(
             "numerical_stability",
             {"max_abs_coefficient": magnitude, "spread": spread},
@@ -247,6 +280,114 @@ class PromotionGate:
                 "spread": self.policy.max_condition_proxy,
             },
             "coefficients are finite and bounded",
+            code,
+        )
+
+    @staticmethod
+    def _strategy_numerical(candidate: ModelVersion) -> dict[str, Any]:
+        diagnostics = candidate.training_diagnostics or {}
+        numerical = diagnostics.get("numerical") if isinstance(diagnostics, dict) else None
+        return numerical if isinstance(numerical, dict) else {}
+
+    def _check_strategy_evidence(self, candidate: ModelVersion) -> GateCheck | None:
+        """Verify the numerical evidence a streaming strategy recorded on the candidate.
+
+        A strategy candidate carries ``training_diagnostics["numerical"]``: the design's
+        condition number, whether the run diverged, the drift verdict and the ratio of
+        its own accuracy to the full-retrain reference. A candidate without that block
+        (a plain full retrain) is not affected by any of this. A candidate whose run
+        diverged, whose design is ill-conditioned, or whose post-update accuracy misses
+        the Gate A bound is blocked — a strategy is never promoted because it is new.
+        """
+
+        diagnostics = candidate.training_diagnostics or {}
+        numerical = diagnostics.get("numerical") if isinstance(diagnostics, dict) else None
+        if not isinstance(numerical, dict) or not numerical:
+            return None
+        strategy_name = str(diagnostics.get("strategy") or candidate.update_strategy or "strategy")
+        code = ErrorCode.VALIDATION_ERROR.value
+        evidence: dict[str, Any] = {
+            "strategy": strategy_name,
+            "condition_number": numerical.get("condition_number"),
+            "diverged": numerical.get("diverged"),
+            "degradation_vs_reference": numerical.get("degradation_vs_reference"),
+            "drift": numerical.get("drift"),
+            "recursion_delta": numerical.get("recursion_delta"),
+            "rank_deficient": numerical.get("rank_deficient"),
+        }
+        threshold: dict[str, Any] = {
+            "max_condition_number": self.policy.max_condition_proxy,
+            "max_stationary_degradation_ratio": self.policy.max_stationary_degradation_ratio,
+            "max_drift_degradation_ratio": self.policy.max_drift_degradation_ratio,
+        }
+        if numerical.get("diverged"):
+            return _failed(
+                "numerical_stability",
+                evidence,
+                threshold,
+                f"strategy {strategy_name} diverged: {numerical.get('message') or 'no reason recorded'}",
+                code,
+            )
+        if numerical.get("condition_number_finite") is False:
+            return _failed(
+                "numerical_stability",
+                evidence,
+                threshold,
+                (
+                    f"strategy {strategy_name} ran on a design whose identifiable subspace "
+                    "has no usable condition number"
+                ),
+                code,
+            )
+        condition = numerical.get("condition_number")
+        if condition is not None:
+            try:
+                value = float(condition)
+            except (TypeError, ValueError):
+                value = float("inf")
+            if not math.isfinite(value) or value > self.policy.max_condition_proxy:
+                return _failed(
+                    "numerical_stability",
+                    evidence,
+                    threshold,
+                    (
+                        f"strategy {strategy_name} ran on a design whose condition number "
+                        f"{value:.6g} exceeds the policy bound "
+                        f"{self.policy.max_condition_proxy:.6g}"
+                    ),
+                    code,
+                )
+        degradation = numerical.get("degradation_vs_reference")
+        drift = numerical.get("drift") if isinstance(numerical.get("drift"), dict) else {}
+        drifting = bool(drift.get("detected"))
+        limit = (
+            self.policy.max_drift_degradation_ratio
+            if drifting
+            else self.policy.max_stationary_degradation_ratio
+        )
+        if degradation is not None:
+            try:
+                ratio = float(degradation)
+            except (TypeError, ValueError):
+                ratio = float("inf")
+            if numerical.get("degradation_finite") is False or not math.isfinite(ratio) or ratio > limit:
+                return _failed(
+                    "numerical_stability",
+                    evidence,
+                    threshold,
+                    (
+                        f"strategy {strategy_name} is {ratio:.4%} less accurate than the "
+                        f"full-retrain reference on the same basis; the "
+                        f"{'drift' if drifting else 'stationary'} bound is {limit:.2%}"
+                        " (Gate A §6.6/§6.7)"
+                    ),
+                    code,
+                )
+        return _passed(
+            "numerical_stability",
+            evidence,
+            threshold,
+            f"strategy {strategy_name} passed its numerical and accuracy guard",
             code,
         )
 

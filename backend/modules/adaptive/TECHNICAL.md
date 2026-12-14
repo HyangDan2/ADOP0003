@@ -29,7 +29,9 @@
 | `state.py` | `AdaptiveState` + `StateRepository` (원자적 JSON 저장, 백업, 복구) |
 | `config.py` | `PromotionPolicy`(A05 임계값), `AutoUpdatePolicy`(A01), `EngineSettings` |
 | `benchmark.py` | A02 전략 벤치마크 (ADR 증거 전용, 제품 학습 경로 아님) |
-| `ADR.md` | ADR-0003-01 갱신 전략 채택/제외 결정 |
+| `strategies.py` | **R1.1** 스트리밍 전략(RLS·가중 SGD·windowed), 모델 기저 재구성, 드리프트 검출, 통제 정상/드리프트 비교, artifact 왕복으로 전략 후보 등록 |
+| `ADR.md` | ADR-0003-01(R1.0 채택/제외) + R1.1 재검토 결과(§7) |
+| `../../docs/adaptive/R11_ADAPTIVE_REPORT.md` | **R1.1** WO-R11-0001 산출물 보고서(벤치 수치·Gate A 대응·NOT RUN) |
 
 ## 3. 프로토콜 표면
 
@@ -128,7 +130,7 @@ WO-0002는 모델 아티팩트와 레지스트리를 소유하고, WO-0003은 �
 | --- | --- | --- |
 | `training_success` | 모든 응답의 계수·절편·평가 존재 | — |
 | `validation_performance` | 같은 스냅샷에서 재평가한 지표 비교(초기 모델은 비차단) | 후보가 기준보다 5% 이상 나쁘면 실패 (`max_metric_degradation_ratio`), `min_r2` 선택 |
-| `numerical_stability` | 유한 계수, 최대 크기, 표준화 계수 퍼짐(조건 프록시), 유한 RMSE | `1e6`, `1e8` |
+| `numerical_stability` | 유한 계수, 최대 크기, 표준화 계수 퍼짐(조건 프록시), 유한 RMSE. **전략 후보**는 추가로 발산 여부·식별 부분공간 조건수·기준선 대비 정확도 비율·드리프트 판정을 검사(정상 0.5%, 드리프트 5%) | `1e6`, `1e8`, 0.005 / 0.05 |
 | `response_constraints` | 재예측 값 자체를 응답 스키마 `min/max`·`sum_100_group`으로 **재계산** 검증 | 위반률 0% |
 | `excessive_prediction_shift` | 기준 모델 대비 조합별 상대 변화율·변화 조합 비율 | 25%, 50% (초기 모델 비차단) |
 | `data_sufficiency` | 완전행·포함 배합·응답별 실측 수 | 8 / 4 / 4 |

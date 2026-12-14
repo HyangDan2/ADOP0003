@@ -47,6 +47,7 @@ from backend.core.contracts.enums import (
     ModelLifecycleStatus,
     PromotionDecisionType,
     StepStatus,
+    UpdateStrategy,
 )
 from backend.core.contracts.errors import AMREError, InsufficientDataError
 
@@ -61,6 +62,8 @@ from .records import (
     WeightEvolutionReport,
     WorkflowTrace,
 )
+
+from .strategies import STREAMING_STRATEGIES
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from .engine import AdaptiveLearningEngine
@@ -85,7 +88,9 @@ class _Run:
     delta: DatasetDelta | None = None
     base: ModelVersion | None = None
     snapshot: DatasetSnapshot | None = None
+    reference: ModelVersion | None = None
     candidate: ModelVersion | None = None
+    strategy_evidence: dict[str, Any] | None = None
     responses: list[str] = field(default_factory=list)
     quality: dict[str, Any] = field(default_factory=dict)
     prediction: PredictionSnapshot | None = None
@@ -328,11 +333,22 @@ class UpdateOrchestrator:
         started = self._begin(run, "train_candidate")
         started_monotonic = time.monotonic()
         assert run.snapshot is not None
-        candidate = engine._fit_candidate(
+        reference = engine._fit_candidate(
             run.job.project_id, run.snapshot.snapshot_id, run.base
         )
+        run.reference = reference
+        strategy_evidence: dict[str, Any] | None = None
+        candidate = reference
+        if run.job.strategy in STREAMING_STRATEGIES:
+            candidate, strategy_evidence = engine._strategy_candidate(
+                run.job,
+                reference=reference,
+                base=run.base,
+                snapshot_id=run.snapshot.snapshot_id,
+            )
         run.timings["training"] = time.monotonic() - started_monotonic
         run.candidate = engine._view(candidate)
+        run.strategy_evidence = strategy_evidence
         record = engine._register_record(
             candidate,
             job=run.job,
@@ -340,6 +356,18 @@ class UpdateOrchestrator:
             update_reason=(run.delta.update_reason() if run.delta else ""),
         )
         record.dataset_snapshot_id = run.snapshot.snapshot_id
+        if candidate.model_version_id != reference.model_version_id:
+            # The full-retrain reference stays in the registry as the fallback this
+            # strategy candidate was compared against; record it so it is not orphaned.
+            reference_record = engine._register_record(
+                reference,
+                job=run.job,
+                status=ModelLifecycleStatus.CANDIDATE.value,
+                update_reason=(
+                    f"full-retrain reference for strategy {run.job.strategy.value}"
+                ),
+            )
+            reference_record.dataset_snapshot_id = run.snapshot.snapshot_id
 
         detail = {
             "candidate_model_id": candidate.model_version_id,
@@ -351,16 +379,26 @@ class UpdateOrchestrator:
             "update_reason": record.update_reason,
             "preprocessing": candidate.preprocessing_config.model_dump(mode="json"),
             "training_seconds": round(run.timings["training"], 6),
+            "strategy": strategy_evidence,
         }
+        if run.job.strategy in STREAMING_STRATEGIES:
+            fallback = bool(strategy_evidence and strategy_evidence.get("fallback"))
+            message = (
+                f"candidate {candidate.version_label} produced by strategy "
+                f"{run.job.strategy.value}"
+                + (" (full-retrain fallback)" if fallback else "")
+            )
+        else:
+            message = f"candidate {candidate.version_label} trained by WO-0002"
         self._add_step(
             run,
             JobStep.TRAIN_CANDIDATE,
             StepStatus.SUCCEEDED,
-            f"candidate {candidate.version_label} trained by WO-0002",
+            message,
             detail,
             started=started,
         )
-        self._end(run, "train_candidate", f"candidate {candidate.version_label} trained", detail)
+        self._end(run, "train_candidate", message, detail)
         self._persist(run, progress=55.0, candidate_model_id=candidate.model_version_id)
 
     # -- stage 5 ---------------------------------------------------------
@@ -435,16 +473,40 @@ class UpdateOrchestrator:
                 "summary": weight.summary,
             }
 
+        winner = self._winner(
+            candidate_value, base_value, run.base, candidate.model_version_id
+        )
         comparison_detail = {
             "metric": engine.policy.metric.value,
             "candidate_value": candidate_value,
             "base_value": base_value,
-            "winner_model_id": self._winner(
-                candidate_value, base_value, run.base, candidate.model_version_id
-            ),
+            "winner_model_id": winner,
             "basis": basis_note,
             "snapshot_id": run.snapshot.snapshot_id,
         }
+        if run.job.strategy is UpdateStrategy.CHALLENGER:
+            # ``challenger`` is the full-retrain computation plus an explicit
+            # challenger-vs-champion verdict on the shared validation basis, so the
+            # decision is recorded even when the gate later holds the candidate.
+            comparison_detail["challenger"] = {
+                "strategy": UpdateStrategy.CHALLENGER.value,
+                "champion_model_version_id": (
+                    run.base.model_version_id if run.base else None
+                ),
+                "challenger_model_version_id": candidate.model_version_id,
+                "metric": engine.policy.metric.value,
+                "champion_value": base_value,
+                "challenger_value": candidate_value,
+                "delta": (
+                    (candidate_value - base_value)
+                    if candidate_value is not None and base_value is not None
+                    else None
+                ),
+                "beats_champion": (
+                    run.base is None or winner == candidate.model_version_id
+                ),
+                "basis": basis_note,
+            }
         self._add_step(
             run,
             JobStep.EVALUATE_CANDIDATE,
@@ -526,6 +588,7 @@ class UpdateOrchestrator:
             run.job.project_id, run.responses, fingerprint=run.fingerprint.content_hash
         )
         run.quality = {
+            "strategy": run.strategy_evidence,
             "coefficient_count": len(coefficients),
             "finite_coefficients": all(abs(value) < float("inf") for value in values),
             "max_abs_coefficient": max((abs(value) for value in values), default=0.0),
@@ -819,6 +882,10 @@ class UpdateOrchestrator:
                     "decision": run.decision,
                     "gate_passed": run.gate.passed if run.gate else None,
                     "snapshot_id": run.job.snapshot_id,
+                    "update_strategy": run.job.strategy.value,
+                    "strategy_fallback": bool(
+                        run.strategy_evidence and run.strategy_evidence.get("fallback")
+                    ),
                     "timings": {key: round(value, 6) for key, value in run.timings.items()},
                 },
                 at=_iso(now),
