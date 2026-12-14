@@ -12,6 +12,9 @@ to open the UI served by ``server.py`` on the loopback origin and check:
 * all seven sections render and can be visited.
 
     python3 rc_ui_check.py --base http://127.0.0.1:8000 --shots ./ui_shots --report ui.json
+
+Pass ``--browser-executable`` when the verification host has a Chromium that is not the one
+the installed Playwright expects (common on locked-down build machines).
 """
 
 from __future__ import annotations
@@ -64,6 +67,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base", default="http://127.0.0.1:8000")
     parser.add_argument("--shots", default="ui_shots")
     parser.add_argument("--report", default="")
+    parser.add_argument(
+        "--browser-executable",
+        default="",
+        help="Chromium binary to use (verification hosts whose Playwright build differs); "
+        "empty = the Playwright-managed browser",
+    )
     args = parser.parse_args(argv)
 
     from playwright.sync_api import sync_playwright
@@ -133,6 +142,7 @@ def main(argv: list[str] | None = None) -> int:
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(
+            **({"executable_path": args.browser_executable} if args.browser_executable else {}),
             args=[
                 # No name resolves except loopback: an external request cannot leave this host.
                 "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost",
@@ -245,6 +255,72 @@ def main(argv: list[str] | None = None) -> int:
             "모델 스튜디오 — 레지스트리 행 일치",
             f"api models={len(labels)} shown={len(shown)} ({', '.join(labels[-3:])})",
         )
+
+        # --- R1.1 workbench surfaces (WO-R11-0004) -----------------------------------
+        # The checks below compare against `sample`, so put that project back in the selector
+        # first (an earlier check may have switched to the RC-smoke project).
+        page.get_by_role("button", name="개요", exact=False).first.click()
+        page.wait_for_timeout(800)
+        project_select = page.locator("select").first
+        project_select.select_option(label=sample["name"])
+        page.wait_for_timeout(1500)
+        page.wait_for_load_state("networkidle", timeout=30_000)
+
+        page.get_by_role("button", name="배합 워크시트", exact=False).first.click()
+        page.wait_for_timeout(1500)
+        page.wait_for_load_state("networkidle", timeout=30_000)
+        grid = page.get_by_test_id("worksheet-scroller")
+        check(grid.count() == 1, "워크시트 — 창 기반 그리드 렌더", f"grid={grid.count()}")
+        rowcount = grid.get_attribute("aria-rowcount")
+        check(
+            rowcount is not None and int(rowcount) == len(combinations),
+            "워크시트 — aria-rowcount가 API 배합 수와 일치",
+            f"api={len(combinations)} screen={rowcount}",
+        )
+        rendered = page.get_by_test_id("worksheet-row").count()
+        check(
+            0 < rendered <= max(60, len(combinations)),
+            "워크시트 — 창 밖 행은 DOM에 없음",
+            f"rendered={rendered} of {len(combinations)}",
+        )
+        check(
+            page.get_by_role("button", name="가상 스크롤").count() == 1
+            and page.get_by_role("button", name="페이지").count() == 1,
+            "워크시트 — 가상 스크롤/페이지 전환",
+            "both display modes offered",
+        )
+        page.screenshot(path=str(shots / "12-r11-worksheet-virtual.png"), full_page=True)
+
+        page.get_by_role("button", name="모델 스튜디오", exact=False).first.click()
+        page.wait_for_timeout(1500)
+        page.wait_for_load_state("networkidle", timeout=30_000)
+        studio_text = page.inner_text("body")
+        check("Huber" in studio_text, "모델 스튜디오 — huber 알고리즘 옵션", "R1.1 enum value in UI")
+        check(
+            "불확실성" in studio_text and "예측구간" in studio_text,
+            "모델 스튜디오 — PI/CI 구간 패널",
+            "prediction vs confidence interval labelled",
+        )
+        check("수치 진단" in studio_text, "모델 스튜디오 — 수치 진단 패널", "VIF/조건수/잔차/이상치")
+        check(
+            page.get_by_role("button", name="보고서", exact=True).count() == 1,
+            "모델 스튜디오 — 보고서 내보내기",
+            "JSON/CSV/HTML",
+        )
+        page.screenshot(path=str(shots / "13-r11-model-studio.png"), full_page=True)
+
+        page.get_by_role("button", name="적응 갱신", exact=False).first.click()
+        page.wait_for_timeout(1500)
+        page.wait_for_load_state("networkidle", timeout=30_000)
+        adaptive_text = page.inner_text("body")
+        strategy_rows = page.locator(".strategy-table tbody tr").count()
+        check(
+            strategy_rows == 6,
+            "적응 갱신 — 6개 전략 비교표",
+            f"rows={strategy_rows}",
+        )
+        check("idempotency_key" in adaptive_text, "적응 갱신 — 멱등 키 노출", "request key visible")
+        page.screenshot(path=str(shots / "14-r11-adaptive-strategies.png"), full_page=True)
 
         browser.close()
 

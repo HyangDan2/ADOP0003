@@ -56,6 +56,8 @@ const RESPONSES = [
     constraint_type: 'continuous' as const,
     min_value: 0,
     max_value: null,
+    group_id: null,
+    target_value: null,
   },
   {
     name: 'adhesion',
@@ -64,6 +66,29 @@ const RESPONSES = [
     constraint_type: 'bounded' as const,
     min_value: 0,
     max_value: 5,
+    group_id: null,
+    target_value: null,
+  },
+  // R1.1: a two-member sum-to-100 group so constraint indicators have real data to show.
+  {
+    name: 'solvent_a',
+    display_name: '용제 A',
+    unit: 'wt%',
+    constraint_type: 'sum_100_group' as const,
+    min_value: 0,
+    max_value: 100,
+    group_id: 'solvent',
+    target_value: 100,
+  },
+  {
+    name: 'solvent_b',
+    display_name: '용제 B',
+    unit: 'wt%',
+    constraint_type: 'sum_100_group' as const,
+    min_value: 0,
+    max_value: 100,
+    group_id: 'solvent',
+    target_value: 100,
   },
 ];
 
@@ -120,7 +145,12 @@ export async function createSampleProject(onProgress: ProgressReporter = () => u
       constraint_type: definition.constraint_type,
       min_value: definition.min_value,
       max_value: definition.max_value,
-      description: '합성 샘플 응답',
+      group_id: definition.group_id,
+      target_value: definition.target_value,
+      description:
+        definition.group_id === 'solvent'
+          ? '합성 샘플 응답 · 용제 A+B 합계 100 제약'
+          : '합성 샘플 응답',
       order: index,
     });
     responses[definition.name] = response;
@@ -198,6 +228,24 @@ export async function createSampleProject(onProgress: ProgressReporter = () => u
       value: Number(adhesion.toFixed(3)),
       value_type: 'ACTUAL',
       source_note: '합성 샘플 데이터',
+    });
+    // Sum-to-100 group: A is derived from the formulation, B is its exact complement so the
+    // group total is 100 to the cent and the constraint checker has nothing to flag.
+    const solventA = Number((32 + 4.2 * (resin - 45) + (additiveType === 'LOW_HALO' ? 6 : 0) + noise * 2).toFixed(2));
+    const solventB = Number((100 - solventA).toFixed(2));
+    rows.push({
+      combination_id: combination.combination_id,
+      response_id: responses.solvent_a.response_id,
+      value: solventA,
+      value_type: 'ACTUAL',
+      source_note: '합성 샘플 데이터 · sum_100_group',
+    });
+    rows.push({
+      combination_id: combination.combination_id,
+      response_id: responses.solvent_b.response_id,
+      value: solventB,
+      value_type: 'ACTUAL',
+      source_note: '합성 샘플 데이터 · sum_100_group',
     });
   }
 

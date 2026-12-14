@@ -40,7 +40,7 @@ async function drain<T>(
 export function loadCombinations(
   client: ApiClient = api,
   projectId: string,
-  cap = 2000,
+  cap = 20000,
 ): Promise<LoadingWindow<Combination>> {
   return drain((limit, offset) => client.combinations.query(projectId, { limit, offset }), 500, cap);
 }
@@ -48,7 +48,7 @@ export function loadCombinations(
 export function loadMeasurements(
   client: ApiClient = api,
   projectId: string,
-  cap = 5000,
+  cap = 60000,
 ): Promise<LoadingWindow<Measurement>> {
   return drain((limit, offset) => client.measurements.query(projectId, { limit, offset }), 1000, cap);
 }

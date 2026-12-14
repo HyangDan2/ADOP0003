@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ADOP0003 R1.0 RC — closed-network installation / start-up / core-flow verification.
+# ADOP0003 RC (R1.0 / R1.1) — closed-network installation / start-up / core-flow verification.
 #
 # Takes the built archive, unpacks it into a clean directory, installs it with pip in
 # no-index mode, starts it with the network guard active (all non-loopback connects and
@@ -64,6 +64,16 @@ log "  package ${PKG}"
   log "  SHA256SUMS verification FAILED — see logs/sha256sums.log"; exit 1;
 }
 log "  SHA256SUMS ok ($(wc -l < "${PKG}/SHA256SUMS.txt") files)"
+
+# Release and per-target status exactly as the package declares them. The run below exercises
+# THIS host only, so the summary repeats the package's own NOT RUN rows instead of implying them.
+if [ -f "${PKG}/RC_INFO.json" ]; then
+  python3 "${PKG}/rc/report_info.py" "${PKG}/RC_INFO.json" 2>/dev/null \
+    | tee -a "${EVIDENCE}/logs/verify.log" | sed 's/^/  /' \
+    || log "  rc/report_info.py unavailable"
+else
+  log "  RC_INFO.json missing — release/target status not recorded by the package"
+fi
 
 # --- offline install --------------------------------------------------------------------
 # No index, no proxy, dead proxy URLs, guard active: pip has no route out even if asked.
@@ -176,10 +186,15 @@ log "== summary =="
   echo "socket samples     $(grep -hE '^samples=' "${EVIDENCE}"/logs/sockets-*.log 2>/dev/null | tr '\n' ' ')"
   echo "non-loopback peers ${EXTERNAL}"
   echo "state directory    ${PKG}/var"
+  echo "exercised target   $(python3 -c 'import platform;print(platform.system(), platform.machine(), platform.python_version())')"
+  if [ -f "${PKG}/BUILD_TARGETS.md" ]; then
+    echo "package targets    $(grep -E '^\| \`' "${PKG}/BUILD_TARGETS.md" | sed 's/|/ /g' | tr -s ' ' | tr '\n' ';')"
+  fi
 } | tee -a "${EVIDENCE}/logs/verify.log" | sed 's/^/  /'
 
 if [ "${DENIES}" != "0" ] || [ "${EXTERNAL}" != "0" ]; then
   log "RESULT: NEEDS REVIEW — external network activity was observed"
   exit 3
 fi
-log "RESULT: closed-network install, start-up, core flows, restart persistence and UI verified"
+log "RESULT: closed-network install, start-up, core flows, restart persistence and UI verified on this host only"
+log "        Targets the package marks NOT RUN stay NOT RUN: this run is not evidence for them."

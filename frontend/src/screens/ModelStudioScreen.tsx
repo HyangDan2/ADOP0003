@@ -9,11 +9,13 @@ import type {
   ModelCoefficients,
   ModelComparisonResult,
   ModelVersionFull,
+  PredictionRecord,
   PreprocessingRequestInput,
 } from '../api/wire';
-import type { AlgorithmName, Measurement } from '../api/types';
+import type { AlgorithmName, Measurement, ResponseEntity } from '../api/types';
 import { useData, useProject } from '../app/ProjectContext';
 import { BarChart, ChartEmpty, Histogram, ScatterPlot } from '../components/charts';
+import { DiagnosticsPanel, IntervalLegend, OptionalMetricStrip, UncertaintyTable } from '../components/diagnostics';
 import { useToast } from '../components/feedback';
 import {
   Button,
@@ -23,6 +25,7 @@ import {
   Field,
   KeyValue,
   Loading,
+  Modal,
   PageHead,
   Panel,
   Pill,
@@ -31,6 +34,18 @@ import {
   TextInput,
 } from '../components/ui';
 import { formatDateTime, formatInteger, formatMetric, formatNumber, formatRate } from '../lib/format';
+import { downloadText } from '../lib/files';
+import { intervalPoints } from '../lib/diagnostics';
+import { ALGORITHM_OPTIONS, algorithmOption } from '../lib/algorithms';
+import {
+  buildDiagnosticsReport,
+  buildEvaluationReport,
+  buildModelReport,
+  buildPredictionReport,
+  renderReport,
+  type ReportBundle,
+  type ReportFormat,
+} from '../lib/reports';
 
 async function loadActualMeasurements(projectId: string, responseId: string): Promise<Measurement[]> {
   const items: Measurement[] = [];
@@ -88,6 +103,14 @@ export function ModelStudioScreen() {
   const [evaluation, setEvaluation] = useState<EvaluationReport | null>(null);
   const [evaluateBusy, setEvaluateBusy] = useState(false);
   const [impactSource, setImpactSource] = useState<'combination' | 'importance'>('combination');
+  const [intervalRun, setIntervalRun] = useState<{
+    records: PredictionRecord[];
+    responseId: string;
+    scanned: number;
+    ranAt: string;
+  } | null>(null);
+  const [intervalBusy, setIntervalBusy] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
 
   useEffect(() => {
     if (responses.length > 0 && selectedResponses.length === 0) {
@@ -309,9 +332,65 @@ export function ModelStudioScreen() {
     }
   };
 
+  const runIntervals = async () => {
+    if (!selectedId || !responseId) return;
+    setIntervalBusy(true);
+    try {
+      const actual = await loadActualMeasurements(projectId, responseId);
+      const ids = actual
+        .filter((measurement) => measurement.value !== null)
+        .map((measurement) => measurement.combination_id)
+        .slice(0, 200);
+      if (ids.length === 0) {
+        toast.push('구간을 계산할 실측 배합이 없습니다.', 'warn');
+        return;
+      }
+      const records: PredictionRecord[] = [];
+      for (let index = 0; index < ids.length; index += 100) {
+        const chunk = ids.slice(index, index + 100);
+        const result = await api.models.batchPredict(selectedId, {
+          items: chunk.map((combinationId) => ({ combination_id: combinationId })),
+        });
+        records.push(...result.records);
+      }
+      setIntervalRun({
+        records,
+        responseId,
+        scanned: ids.length,
+        ranAt: new Date().toISOString(),
+      });
+      const withPi = intervalPoints(records, responseId).filter((point) => point.prediction !== null).length;
+      toast.push(
+        withPi > 0
+          ? `구간 예측 ${records.length}건 · PI ${withPi}건`
+          : `구간 예측 ${records.length}건 · PI 미산출(엔진 응답에 구간 없음)`,
+        withPi > 0 ? 'ok' : 'warn',
+      );
+    } catch (cause) {
+      toast.push(errorMessage(cause), 'danger');
+    } finally {
+      setIntervalBusy(false);
+    }
+  };
+
+  const exportPrediction = (format: ReportFormat) => {
+    if (!intervalRun || !selected) return;
+    const bundle = buildPredictionReport({
+      modelId: selected.model_version_id,
+      modelLabel: selected.version_label,
+      records: intervalRun.records,
+      responses,
+      responseId: intervalRun.responseId,
+    });
+    const rendered = renderReport(bundle, format);
+    downloadText(rendered.content, rendered.filename, rendered.mime);
+    toast.push(`${rendered.filename} 내려받았습니다.`, 'ok');
+  };
+
   const pairs = fitPairs.data?.pairs ?? [];
   const residualPairs = pairs.map((pair) => ({ x: pair.y, y: pair.x - pair.y }));
   const selectedResponse = responses.find((response) => response.response_id === responseId);
+  const intervalPointsForRun = intervalRun ? intervalPoints(intervalRun.records, intervalRun.responseId) : [];
 
   return (
     <div className="screen">
@@ -406,9 +485,14 @@ export function ModelStudioScreen() {
           title={selected ? `선택 모델 · ${selected.version_label}` : '선택 모델'}
           subtitle={selected ? selected.model_version_id : '레지스트리에서 모델을 선택하세요.'}
           actions={
-            <Button size="sm" onClick={runEvaluate} busy={evaluateBusy} disabled={!selected}>
-              재평가
-            </Button>
+            <>
+              <Button size="sm" onClick={() => setReportOpen(true)} disabled={!selected}>
+                보고서
+              </Button>
+              <Button size="sm" onClick={runEvaluate} busy={evaluateBusy} disabled={!selected}>
+                재평가
+              </Button>
+            </>
           }
         >
           {selected ? (
@@ -477,6 +561,7 @@ export function ModelStudioScreen() {
                   message="모델이 평가되지 않았습니다. 학습 직후라면 다시 학습하거나 평가를 실행하세요."
                 />
               )}
+              <OptionalMetricStrip metrics={selected.evaluation_metrics} />
               {selected.degree_comparison ? (
                 <div className="degree-box">
                   <h3 className="panel-subhead">1차/2차 비교 기록</h3>
@@ -507,16 +592,22 @@ export function ModelStudioScreen() {
 
       <Panel title="학습 설정" subtitle="다항 차수와 교호작용은 알고리즘이 아니라 입력 특성 옵션입니다.">
         <div className="form-grid four">
-          <Field label="알고리즘" hint="R1.0 지원: ols · ridge · lasso">
+          <Field
+            label="알고리즘"
+            hint={
+              algorithmOption(algorithm)?.note ??
+              'R1.1 계약: ols · ridge · lasso · huber. 실행 가능 여부는 엔진이 정하고, 안 되면 422로 명시적으로 거절합니다.'
+            }
+          >
             <Segmented
               value={algorithm}
               onChange={(value) => setAlgorithm(value)}
               ariaLabel="알고리즘"
-              options={[
-                { value: 'ols', label: 'OLS' },
-                { value: 'ridge', label: 'Ridge' },
-                { value: 'lasso', label: 'Lasso' },
-              ]}
+              options={ALGORITHM_OPTIONS.map((option) => ({
+                value: option.value,
+                label: option.label,
+                title: `${option.since} · ${option.note}`,
+              }))}
             />
           </Field>
           <Field label="다항 차수" hint="기본 1차, 2차는 연속형 인자의 2차항 명시 선택">
@@ -813,6 +904,50 @@ export function ModelStudioScreen() {
         )}
       </Panel>
 
+      <Panel
+        title="불확실성 — 예측구간(PI) vs 신뢰구간(CI)"
+        subtitle="선택 모델로 실측 배합을 예측해 구간을 모으고, 제약 위반과 함께 표시합니다. 구간은 엔진이 산출한 값만 보여줍니다."
+        actions={
+          <>
+            <Button size="sm" onClick={() => exportPrediction('json')} disabled={!intervalRun}>
+              JSON
+            </Button>
+            <Button size="sm" onClick={() => exportPrediction('csv')} disabled={!intervalRun}>
+              CSV
+            </Button>
+            <Button size="sm" onClick={() => exportPrediction('html')} disabled={!intervalRun}>
+              HTML
+            </Button>
+            <Button size="sm" tone="primary" onClick={runIntervals} busy={intervalBusy} disabled={!selected}>
+              구간 예측 실행
+            </Button>
+          </>
+        }
+      >
+        <IntervalLegend level={intervalPointsForRun.find((point) => point.level !== null)?.level ?? null} />
+        {intervalRun ? (
+          <UncertaintyTable
+            points={intervalPointsForRun}
+            unit={selectedResponse?.unit ?? null}
+            responseName={selectedResponse?.display_name ?? intervalRun.responseId}
+            limit={60}
+          />
+        ) : (
+          <ChartEmpty
+            height={140}
+            message="구간 예측을 아직 실행하지 않았습니다. 버튼을 누르면 선택 모델의 실제 응답을 읽어 구간을 모읍니다."
+          />
+        )}
+        {intervalRun ? (
+          <p className="muted small">
+            스캔 {formatInteger(intervalRun.scanned)}개 배합 · 실행 {formatDateTime(intervalRun.ranAt)} · 예측은
+            저장하지 않습니다(화면 표시와 보고서만).
+          </p>
+        ) : null}
+      </Panel>
+
+      <DiagnosticsPanel model={selected} />
+
       <div className="grid-2">
         <Panel title="회귀계수" subtitle="응답별 계수와 절편 (API 계산값)" flush>
           {coefficients.loading ? (
@@ -892,7 +1027,131 @@ export function ModelStudioScreen() {
           </p>
         </Panel>
       </div>
+
+      {reportOpen && selected ? (
+        <ReportModal
+          model={selected}
+          responses={responses}
+          coefficients={coefficients.data ?? null}
+          intervalRun={intervalRun}
+          onClose={() => setReportOpen(false)}
+        />
+      ) : null}
     </div>
+  );
+}
+
+function ReportModal({
+  model,
+  responses,
+  coefficients,
+  intervalRun,
+  onClose,
+}: {
+  model: ModelVersionFull;
+  responses: ResponseEntity[];
+  coefficients: ModelCoefficients | null;
+  intervalRun: { records: PredictionRecord[]; responseId: string } | null;
+  onClose: () => void;
+}) {
+  const toast = useToast();
+  const [kind, setKind] = useState<'model' | 'evaluation' | 'diagnostics' | 'prediction'>('model');
+  const [format, setFormat] = useState<ReportFormat>('html');
+
+  const build = (): ReportBundle | null => {
+    if (kind === 'model') return buildModelReport({ model, responses, coefficients });
+    if (kind === 'evaluation') return buildEvaluationReport({ model, responses });
+    if (kind === 'diagnostics') return buildDiagnosticsReport({ model });
+    if (!intervalRun) return null;
+    return buildPredictionReport({
+      modelId: model.model_version_id,
+      modelLabel: model.version_label,
+      records: intervalRun.records,
+      responses,
+      responseId: intervalRun.responseId,
+    });
+  };
+
+  const bundle = build();
+
+  const run = () => {
+    if (!bundle) return;
+    const rendered = renderReport(bundle, format);
+    downloadText(rendered.content, rendered.filename, rendered.mime);
+    toast.push(`${rendered.filename} 내려받았습니다.`, 'ok');
+    onClose();
+  };
+
+  return (
+    <Modal
+      title={'보고서 내보내기'}
+      open
+      onClose={onClose}
+      width={620}
+      footer={
+        <>
+          <Button onClick={onClose}>취소</Button>
+          <Button tone="primary" onClick={run} disabled={!bundle}>
+            내려받기
+          </Button>
+        </>
+      }
+    >
+      <div className="form-grid">
+        <Field label="보고서 종류">
+          <Select
+            value={kind}
+            onChange={(value) => setKind(value as typeof kind)}
+            options={[
+              { value: 'model', label: '모델 보고서 (계수 · 성능 · 진단)' },
+              { value: 'evaluation', label: '평가 보고서 (성능 · R1.1 지표 · 진단)' },
+              { value: 'diagnostics', label: '수치 진단 보고서 (VIF · 잔차 · 이상치)' },
+              { value: 'prediction', label: '예측 보고서 (PI/CI · 제약)' },
+            ]}
+          />
+        </Field>
+        <Field label="형식">
+          <Segmented
+            value={format}
+            onChange={(value) => setFormat(value)}
+            ariaLabel="보고서 형식"
+            options={[
+              { value: 'html', label: 'HTML 요약' },
+              { value: 'json', label: 'JSON' },
+              { value: 'csv', label: 'CSV' },
+            ]}
+          />
+        </Field>
+      </div>
+      {kind === 'prediction' && !intervalRun ? (
+        <p className="notice warn small">
+          예측 보고서는 구간 예측을 실행한 뒤 만들 수 있습니다. 보고서 창을 닫고 '구간 예측 실행'을 먼저
+          누르세요.
+        </p>
+      ) : null}
+      {bundle ? (
+        <table className="dense">
+          <thead>
+            <tr>
+              <th>표</th>
+              <th className="num">행</th>
+            </tr>
+          </thead>
+          <tbody>
+            {bundle.sections.map((section) => (
+              <tr key={section.title}>
+                <td>{section.title}</td>
+                <td className="num mono">{formatInteger(section.rows.length)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+      <p className="muted small">
+        HTML은 인라인 스타일만 쓰는 단일 파일입니다. 외부 폰트·스크립트·이미지를 요청하지 않으므로 폐쇄망에서
+        그대로 열립니다. 값이 없는 항목은 "없음/미제공"으로 기록되며 0으로 채우지 않습니다.
+      </p>
+    </Modal>
   );
 }
 

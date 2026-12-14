@@ -2,19 +2,14 @@ import { useMemo, useState } from 'react';
 import { api, errorMessage } from '../api/client';
 import { createSampleProject } from '../lib/sampleProject';
 import { settings } from '../lib/settings';
+import { R11_STEPS, type TutorialStep } from '../lib/tutorials';
 import { useProject } from './ProjectContext';
 import { useToast } from '../components/feedback';
 import { Button, Pill } from '../components/ui';
 import type { SectionKey } from './nav';
 import { sectionLabel } from './nav';
 
-interface Step {
-  key: string;
-  title: string;
-  detail: string;
-  section: SectionKey;
-  action: string;
-}
+type Step = TutorialStep;
 
 const STEPS: Step[] = [
   {
@@ -93,14 +88,17 @@ export function TutorialPanel({
   const toast = useToast();
   const { project, reloadProjects, selectProject } = useProject();
   const [state, setState] = useState(() => settings.tutorial());
+  const [track, setTrack] = useState<'base' | 'r11'>('base');
   const [current, setCurrent] = useState(0);
   const [busy, setBusy] = useState(false);
   const [progressMessage, setProgressMessage] = useState('');
 
-  const step = STEPS[current];
+  const steps = track === 'base' ? STEPS : R11_STEPS;
+  const index = Math.min(current, steps.length - 1);
+  const step = steps[index];
   const completedCount = useMemo(
-    () => STEPS.filter((item) => state.completed.includes(item.key)).length,
-    [state.completed],
+    () => steps.filter((item) => state.completed.includes(item.key)).length,
+    [steps, state.completed],
   );
 
   if (!open) return null;
@@ -157,12 +155,35 @@ export function TutorialPanel({
         </button>
       </header>
 
+      <div className="tutorial-track">
+        <button
+          type="button"
+          className={track === 'base' ? 'active' : ''}
+          onClick={() => {
+            setTrack('base');
+            setCurrent(0);
+          }}
+        >
+          기본 8단계
+        </button>
+        <button
+          type="button"
+          className={track === 'r11' ? 'active' : ''}
+          onClick={() => {
+            setTrack('r11');
+            setCurrent(0);
+          }}
+        >
+          R1.1 추가 8단계
+        </button>
+      </div>
+
       <div className="tutorial-progress">
         <div className="progress">
-          <span style={{ width: `${(completedCount / STEPS.length) * 100}%` }} />
+          <span style={{ width: `${(completedCount / steps.length) * 100}%` }} />
         </div>
         <span className="muted small">
-          {completedCount}/{STEPS.length} 완료
+          {completedCount}/{steps.length} 완료
         </span>
       </div>
 
@@ -178,15 +199,15 @@ export function TutorialPanel({
       </div>
 
       <ol className="tutorial-steps">
-        {STEPS.map((item, index) => (
+        {steps.map((item, itemIndex) => (
           <li key={item.key}>
             <button
               type="button"
-              className={index === current ? 'tutorial-step active' : 'tutorial-step'}
-              onClick={() => setCurrent(index)}
+              className={itemIndex === index ? 'tutorial-step active' : 'tutorial-step'}
+              onClick={() => setCurrent(itemIndex)}
             >
               <span className="tutorial-index">
-                {state.completed.includes(item.key) ? '✓' : index + 1}
+                {state.completed.includes(item.key) ? '✓' : itemIndex + 1}
               </span>
               <span className="tutorial-label">{item.title}</span>
               {state.completed.includes(item.key) ? <Pill tone="ok">완료</Pill> : null}
@@ -216,18 +237,18 @@ export function TutorialPanel({
           </Button>
         </div>
         <p className="muted small">
-          단계 {current + 1} / {STEPS.length} · {sectionLabel(step.section)}
+          단계 {index + 1} / {steps.length} · {sectionLabel(step.section)}
         </p>
       </div>
 
       <footer className="tutorial-foot">
-        <Button size="sm" onClick={() => setCurrent(Math.max(0, current - 1))} disabled={current === 0}>
+        <Button size="sm" onClick={() => setCurrent(Math.max(0, index - 1))} disabled={index === 0}>
           이전
         </Button>
         <Button
           size="sm"
-          onClick={() => setCurrent(Math.min(STEPS.length - 1, current + 1))}
-          disabled={current === STEPS.length - 1}
+          onClick={() => setCurrent(Math.min(steps.length - 1, index + 1))}
+          disabled={index === steps.length - 1}
         >
           다음
         </Button>

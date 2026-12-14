@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, errorMessage, isApiError } from '../api/client';
 import { loadCombinations, loadMeasurements, predictIntoDataset } from '../api/loaders';
-import type { DatasetImportResult } from '../api/wire';
+import type { DatasetImportResult, DatasetValidationReport } from '../api/wire';
 import type { ProjectDetail, ResponseEntity } from '../api/types';
 import { useData, useProject } from '../app/ProjectContext';
 import { useConfirm, useToast } from '../components/feedback';
@@ -16,15 +16,15 @@ import {
   PageHead,
   Panel,
   Pill,
-  ProvenanceBadge,
   Segmented,
   Select,
   Stat,
   TextInput,
   Toolbar,
 } from '../components/ui';
+import { WorksheetGrid, type CellRef, type ClipboardStart } from '../components/worksheetGrid';
 import { formatDateTime, formatInteger, formatNumber } from '../lib/format';
-import { parseNumericCell, parseTsv, toTsv } from '../lib/delimited';
+import { parseNumericCell, toTsv } from '../lib/delimited';
 import { fileToBase64, downloadBase64 } from '../lib/files';
 import {
   DEFAULT_SORT,
@@ -40,10 +40,12 @@ import {
   type WorksheetFilters,
   type WorksheetRow,
 } from '../lib/worksheet';
+import { pageCountFor, pageSlice } from '../lib/virtualize';
 import { settings } from '../lib/settings';
 import type { SectionKey } from '../app/nav';
 
-type CellRef = { rowId: string; responseId: string };
+/** Above this many filtered rows the windowed renderer is the sane default. */
+const VIRTUAL_THRESHOLD = 200;
 
 export function WorksheetScreen({ onNavigate }: { onNavigate: (section: SectionKey) => void }) {
   const { project, detail, detailLoading } = useProject();
@@ -52,20 +54,28 @@ export function WorksheetScreen({ onNavigate }: { onNavigate: (section: SectionK
   const confirm = useConfirm();
 
   const data = useData(async () => {
-    const [combinations, measurements, validation] = await Promise.all([
-      loadCombinations(api, projectId),
-      loadMeasurements(api, projectId),
-      api.datasets.validate(projectId),
-    ]);
-    return { combinations, measurements, validation };
+    // Sequential on purpose: a 10k-combination project needs ~20 paged reads, and firing
+    // validation alongside them is what tips a small host over its thread limit. The
+    // worksheet must still open when validation is the thing that fails.
+    const combinations = await loadCombinations(api, projectId);
+    const measurements = await loadMeasurements(api, projectId);
+    let validation: DatasetValidationReport | null = null;
+    let validationError: string | null = null;
+    try {
+      validation = await api.datasets.validate(projectId);
+    } catch (cause) {
+      validationError = errorMessage(cause);
+    }
+    return { combinations, measurements, validation, validationError };
   }, [projectId]);
 
   const [filters, setFilters] = useState<WorksheetFilters>(EMPTY_FILTERS);
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(settings.ui().pageSize);
+  const [virtual, setVirtual] = useState(true);
+  const [windowRange, setWindowRange] = useState<{ start: number; end: number }>({ start: 0, end: 0 });
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [lastClicked, setLastClicked] = useState<string | null>(null);
   const [active, setActive] = useState<CellRef | null>(null);
   const [editing, setEditing] = useState<CellRef | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -89,7 +99,7 @@ export function WorksheetScreen({ onNavigate }: { onNavigate: (section: SectionK
         data.data.combinations.items,
         data.data.measurements.items,
         responses,
-        data.data.validation.issues,
+        data.data.validation?.issues ?? [],
       ),
       factors,
     );
@@ -99,22 +109,23 @@ export function WorksheetScreen({ onNavigate }: { onNavigate: (section: SectionK
   const summary = useMemo(() => summarize(rows, responses.length), [rows, responses.length]);
   const filteredSummary = useMemo(() => summarize(visible, responses.length), [visible, responses.length]);
 
-  const pageCount = Math.max(1, Math.ceil(visible.length / pageSize));
+  const pageCount = pageCountFor(visible.length, pageSize);
   const currentPage = Math.min(page, pageCount);
-  const pageRows = useMemo(
-    () => visible.slice((currentPage - 1) * pageSize, currentPage * pageSize),
-    [visible, currentPage, pageSize],
-  );
+  const shownRows = virtual ? visible : pageSlice(visible, currentPage, pageSize);
 
   useEffect(() => {
     setPage(1);
   }, [filters, sort, pageSize]);
 
   useEffect(() => {
-    if (!active && pageRows.length > 0 && responses.length > 0) {
-      setActive({ rowId: pageRows[0].combinationId, responseId: responses[0].response_id });
+    if (visible.length > VIRTUAL_THRESHOLD) setVirtual(true);
+  }, [visible.length]);
+
+  useEffect(() => {
+    if (!active && visible.length > 0 && responses.length > 0) {
+      setActive({ rowId: visible[0].combinationId, responseId: responses[0].response_id });
     }
-  }, [pageRows, responses, active]);
+  }, [visible, responses, active]);
 
   if (!project) {
     return <Empty title="프로젝트가 없습니다" description="프로젝트를 먼저 생성하세요." />;
@@ -141,27 +152,38 @@ export function WorksheetScreen({ onNavigate }: { onNavigate: (section: SectionK
     );
   }
 
-  const go = (nextPage: number) => setPage(Math.max(1, Math.min(pageCount, nextPage)));
+  const toggleSort = (key: SortKey) =>
+    setSort((current) =>
+      current.key === key
+        ? { key, direction: current.direction === 'asc' ? 'desc' : 'asc' }
+        : { key, direction: 'asc' },
+    );
 
-  const toggleRow = (rowId: string, shift: boolean) => {
+  const toggleRow = (rowId: string) =>
     setSelected((current) => {
       const next = new Set(current);
-      if (shift && lastClicked) {
-        const start = pageRows.findIndex((row) => row.combinationId === lastClicked);
-        const end = pageRows.findIndex((row) => row.combinationId === rowId);
-        if (start >= 0 && end >= 0) {
-          const [min, max] = start <= end ? [start, end] : [end, start];
-          pageRows.slice(min, max + 1).forEach((row) => next.add(row.combinationId));
-          setLastClicked(rowId);
-          return next;
-        }
-      }
       if (next.has(rowId)) next.delete(rowId);
       else next.add(rowId);
-      setLastClicked(rowId);
       return next;
     });
-  };
+
+  const selectRange = (ids: string[]) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      ids.forEach((id) => next.add(id));
+      return next;
+    });
+
+  const selectShown = (checked: boolean) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      const target = virtual ? visible.slice(windowRange.start, windowRange.end) : shownRows;
+      target.forEach((row) => {
+        if (checked) next.add(row.combinationId);
+        else next.delete(row.combinationId);
+      });
+      return next;
+    });
 
   const commitCell = async (row: WorksheetRow, response: ResponseEntity, text: string) => {
     const parsed = parseNumericCell(text);
@@ -187,10 +209,7 @@ export function WorksheetScreen({ onNavigate }: { onNavigate: (section: SectionK
           source_note: 'worksheet edit',
         });
       }
-      toast.push(
-        `${response.display_name} ${existing ? '수정' : '등록'} · ${formatNumber(parsed.value, 4)}`,
-        'ok',
-      );
+      toast.push(`${response.display_name} ${existing ? '수정' : '등록'} · ${formatNumber(parsed.value, 4)}`, 'ok');
       data.reload();
       return true;
     } catch (cause) {
@@ -199,75 +218,13 @@ export function WorksheetScreen({ onNavigate }: { onNavigate: (section: SectionK
     }
   };
 
-  const moveActive = (rowDelta: number, columnDelta: number) => {
-    if (!active) return;
-    const rowIndex = pageRows.findIndex((row) => row.combinationId === active.rowId);
-    const columnIndex = responses.findIndex((response) => response.response_id === active.responseId);
-    const nextRow = Math.max(0, Math.min(pageRows.length - 1, rowIndex + rowDelta));
-    const nextColumn = Math.max(0, Math.min(responses.length - 1, columnIndex + columnDelta));
-    if (pageRows[nextRow] && responses[nextColumn]) {
-      setActive({
-        rowId: pageRows[nextRow].combinationId,
-        responseId: responses[nextColumn].response_id,
-      });
-    }
-  };
-
-  const startEdit = (row: WorksheetRow, response: ResponseEntity) => {
-    setEditing({ rowId: row.combinationId, responseId: response.response_id });
-  };
-
-  const handleGridKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (editing) return;
-    if (!active) return;
-    const row = pageRows.find((item) => item.combinationId === active.rowId);
-    const response = responses.find((item) => item.response_id === active.responseId);
-    if (!row || !response) return;
-    switch (event.key) {
-      case 'ArrowDown':
-        event.preventDefault();
-        moveActive(1, 0);
-        break;
-      case 'ArrowUp':
-        event.preventDefault();
-        moveActive(-1, 0);
-        break;
-      case 'ArrowLeft':
-        event.preventDefault();
-        moveActive(0, -1);
-        break;
-      case 'ArrowRight':
-      case 'Tab':
-        event.preventDefault();
-        moveActive(0, 1);
-        break;
-      case 'Enter':
-        event.preventDefault();
-        startEdit(row, response);
-        break;
-      default:
-        break;
-    }
-  };
-
-  const handlePaste = async (event: React.ClipboardEvent<HTMLDivElement>) => {
-    if (!active) return;
-    const text = event.clipboardData.getData('text/plain');
-    if (!text) return;
-    event.preventDefault();
-    const matrix = parseTsv(text);
-    if (matrix.length === 0) return;
-    const startRow = pageRows.findIndex((row) => row.combinationId === active.rowId);
-    const startColumn = responses.findIndex((response) => response.response_id === active.responseId);
-    if (startRow < 0 || startColumn < 0) return;
-
+  const handlePasteMatrix = async (matrix: string[][], start: ClipboardStart) => {
     const total = matrix.reduce((count, cells) => count + cells.length, 0);
     if (total > 100) {
       toast.push('한 번에 100셀까지 붙여넣을 수 있습니다. 범위를 나눠 주세요.', 'warn');
       return;
     }
-    const eligible = matrix.every((cells) => cells.length <= responses.length - startColumn);
-    if (!eligible) {
+    if (!matrix.every((cells) => cells.length <= responses.length - start.columnIndex)) {
       toast.push('붙여넣을 열이 응답 수를 넘습니다.', 'warn');
       return;
     }
@@ -287,14 +244,14 @@ export function WorksheetScreen({ onNavigate }: { onNavigate: (section: SectionK
     let success = 0;
     const failures: string[] = [];
     for (let rowOffset = 0; rowOffset < matrix.length; rowOffset += 1) {
-      const row = pageRows[startRow + rowOffset];
+      const row = visible[start.rowIndex + rowOffset];
       if (!row) break;
       for (let columnOffset = 0; columnOffset < matrix[rowOffset].length; columnOffset += 1) {
-        const response = responses[startColumn + columnOffset];
+        const response = responses[start.columnIndex + columnOffset];
         if (!response) break;
         const parsed = parseNumericCell(matrix[rowOffset][columnOffset]);
         if (parsed.error) {
-          failures.push(`행 ${startRow + rowOffset + 1}: ${parsed.error}`);
+          failures.push(`행 ${start.rowIndex + rowOffset + 1}: ${parsed.error}`);
           continue;
         }
         if (parsed.value === null) continue;
@@ -319,13 +276,12 @@ export function WorksheetScreen({ onNavigate }: { onNavigate: (section: SectionK
     setBusy(null);
     toast.push(`붙여넣기 ${success}셀 저장 · 실패 ${failures.length}건`, failures.length ? 'warn' : 'ok');
     if (failures.length > 0) {
-      // Keep the first few reasons visible instead of swallowing them.
       failures.slice(0, 3).forEach((message) => toast.push(message, 'danger'));
     }
     data.reload();
   };
 
-  const handleCopy = (event: React.ClipboardEvent<HTMLDivElement>) => {
+  const handleCopy = (event: React.ClipboardEvent<HTMLElement>) => {
     if (selected.size > 0) {
       const selectedRows = visible.filter((row) => selected.has(row.combinationId));
       const matrix = selectedRows.map((row) => [
@@ -342,7 +298,7 @@ export function WorksheetScreen({ onNavigate }: { onNavigate: (section: SectionK
       return;
     }
     if (active) {
-      const row = rows.find((item) => item.combinationId === active.rowId);
+      const row = visible.find((item) => item.combinationId === active.rowId);
       const value = row?.actual[active.responseId]?.value;
       if (value !== undefined && value !== null) {
         event.clipboardData.setData('text/plain', String(value));
@@ -437,23 +393,6 @@ export function WorksheetScreen({ onNavigate }: { onNavigate: (section: SectionK
     }
   };
 
-  const sortHeader = (key: SortKey, label: string) => (
-    <button
-      type="button"
-      className={sort.key === key ? 'sort-btn active' : 'sort-btn'}
-      onClick={() =>
-        setSort((current) =>
-          current.key === key
-            ? { key, direction: current.direction === 'asc' ? 'desc' : 'asc' }
-            : { key, direction: 'asc' },
-        )
-      }
-    >
-      {label}
-      {sort.key === key ? <span aria-hidden="true">{sort.direction === 'asc' ? ' ▲' : ' ▼'}</span> : null}
-    </button>
-  );
-
   return (
     <div className="screen">
       <PageHead
@@ -489,7 +428,16 @@ export function WorksheetScreen({ onNavigate }: { onNavigate: (section: SectionK
         <Stat label="실측 셀" value={formatInteger(filteredSummary.actualCells)} sub={`전체 ${formatInteger(summary.actualCells)}`} tone="ok" />
         <Stat label="예측 셀" value={formatInteger(filteredSummary.predictedCells)} sub={`전체 ${formatInteger(summary.predictedCells)}`} tone="info" />
         <Stat label="미입력 셀" value={formatInteger(filteredSummary.missingCells)} sub={`전체 ${formatInteger(summary.missingCells)}`} tone="warn" />
-        <Stat label="검증 이슈 배합" value={formatInteger(summary.errorRows)} sub={`오류 ${data.data.validation.error_count} · 경고 ${data.data.validation.warning_count}`} />
+        <Stat
+          label="검증 이슈 배합"
+          value={formatInteger(summary.errorRows)}
+          sub={
+            data.data.validation
+              ? `오류 ${data.data.validation.error_count} · 경고 ${data.data.validation.warning_count}`
+              : '검증 미응답'
+          }
+          tone={data.data.validation ? 'default' : 'warn'}
+        />
       </section>
 
       <Panel flush>
@@ -535,10 +483,22 @@ export function WorksheetScreen({ onNavigate }: { onNavigate: (section: SectionK
           </Button>
         </Toolbar>
 
-        <Toolbar label="선택 작업">
+        <Toolbar label="보기 · 선택 작업">
           <span className="muted small">
-            선택 {formatInteger(selected.size)} · 페이지 {currentPage}/{pageCount}
+            선택 {formatInteger(selected.size)} ·{' '}
+            {virtual
+              ? `가상 스크롤 ${formatInteger(windowRange.start + 1)}–${formatInteger(windowRange.end)} / ${formatInteger(visible.length)}`
+              : `페이지 ${currentPage}/${pageCount}`}
           </span>
+          <Segmented
+            value={virtual ? 'virtual' : 'paged'}
+            onChange={(value) => setVirtual(value === 'virtual')}
+            ariaLabel="표시 방식"
+            options={[
+              { value: 'virtual', label: '가상 스크롤', title: '10,000행도 끊기지 않게 창 안의 행만 그립니다.' },
+              { value: 'paged', label: '페이지', title: '한 페이지씩 표시합니다.' },
+            ]}
+          />
           <Button
             size="sm"
             onClick={() => setExcludeReason({ mode: 'exclude', reason: '워크벤치에서 제외' })}
@@ -557,168 +517,73 @@ export function WorksheetScreen({ onNavigate }: { onNavigate: (section: SectionK
             선택 해제
           </Button>
           <span className="toolbar-spacer" />
-          <span className="muted small">페이지당</span>
-          <Select
-            ariaLabel="페이지 크기"
-            value={String(pageSize)}
-            onChange={(value) => {
-              const size = Number(value);
-              setPageSize(size);
-              settings.saveUi({ ...settings.ui(), pageSize: size });
-            }}
-            options={[25, 50, 100, 200].map((size) => ({ value: String(size), label: `${size}` }))}
-          />
-          <Button size="sm" onClick={() => go(currentPage - 1)} disabled={currentPage <= 1}>
-            이전
-          </Button>
-          <Button size="sm" onClick={() => go(currentPage + 1)} disabled={currentPage >= pageCount}>
-            다음
-          </Button>
+          {virtual ? (
+            <span className="muted small">스크롤로 전체 {formatInteger(visible.length)}행 탐색</span>
+          ) : (
+            <>
+              <span className="muted small">페이지당</span>
+              <Select
+                ariaLabel="페이지 크기"
+                value={String(pageSize)}
+                onChange={(value) => {
+                  const size = Number(value);
+                  setPageSize(size);
+                  settings.saveUi({ ...settings.ui(), pageSize: size });
+                }}
+                options={[25, 50, 100, 200].map((size) => ({ value: String(size), label: `${size}` }))}
+              />
+              <Button size="sm" onClick={() => setPage(Math.max(1, currentPage - 1))} disabled={currentPage <= 1}>
+                이전
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => setPage(Math.min(pageCount, currentPage + 1))}
+                disabled={currentPage >= pageCount}
+              >
+                다음
+              </Button>
+            </>
+          )}
         </Toolbar>
 
-        <div
-          className="sheet-wrap"
-          tabIndex={0}
-          role="grid"
-          aria-label="배합 워크시트"
-          onKeyDown={handleGridKeyDown}
-          onPaste={handlePaste}
+        <WorksheetGrid
+          rows={visible}
+          factors={factors}
+          responses={responses}
+          selected={selected}
+          active={active}
+          editing={editing}
+          sort={sort}
+          virtual={virtual}
+          page={currentPage}
+          pageSize={pageSize}
+          onSort={toggleSort}
+          onToggleRow={toggleRow}
+          onSelectRange={selectRange}
+          onSelectAll={selectShown}
+          onSetActive={setActive}
+          onStartEdit={(row, response) => setEditing({ rowId: row.combinationId, responseId: response.response_id })}
+          onCommit={commitCell}
+          onCancelEdit={() => setEditing(null)}
+          onPasteMatrix={handlePasteMatrix}
           onCopy={handleCopy}
-        >
-          <table className="sheet">
-            <thead>
-              <tr>
-                <th className="sel-cell">
-                  <input
-                    type="checkbox"
-                    aria-label="현재 페이지 전체 선택"
-                    checked={pageRows.length > 0 && pageRows.every((row) => selected.has(row.combinationId))}
-                    onChange={(event) => {
-                      const checked = event.target.checked;
-                      setSelected((current) => {
-                        const next = new Set(current);
-                        pageRows.forEach((row) => {
-                          if (checked) next.add(row.combinationId);
-                          else next.delete(row.combinationId);
-                        });
-                        return next;
-                      });
-                    }}
-                  />
-                </th>
-                <th className="sticky-col">상태</th>
-                <th>{sortHeader('combination', '배합 ID')}</th>
-                {factors.map((factor) => (
-                  <th key={factor.factor_id}>
-                    {sortHeader(`factor:${factor.factor_id}`, factor.display_name)}
-                    {factor.unit ? <span className="th-unit">{factor.unit}</span> : null}
-                  </th>
-                ))}
-                {responses.map((response) => (
-                  <th key={response.response_id} colSpan={2} className="group-head">
-                    {response.display_name}
-                    {response.unit ? <span className="th-unit">{response.unit}</span> : null}
-                  </th>
-                ))}
-                <th>검증</th>
-              </tr>
-              <tr className="sub-head">
-                <th className="sel-cell" />
-                <th className="sticky-col" />
-                <th />
-                {factors.map((factor) => (
-                  <th key={`sub-${factor.factor_id}`} />
-                ))}
-                {responses.map((response) => (
-                  <ResponseSubHeaders key={`sub-${response.response_id}`} response={response} sortHeader={sortHeader} />
-                ))}
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {pageRows.map((row) => (
-                <tr
-                  key={row.combinationId}
-                  className={[
-                    selected.has(row.combinationId) ? 'selected' : '',
-                    row.exclusionStatus === 'excluded' ? 'excluded' : '',
-                    row.errors.length > 0 ? 'has-error' : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                >
-                  <td className="sel-cell">
-                    <input
-                      type="checkbox"
-                      aria-label={`${row.combinationId} 선택`}
-                      checked={selected.has(row.combinationId)}
-                      onChange={() => undefined}
-                      onClick={(event) => toggleRow(row.combinationId, event.shiftKey)}
-                    />
-                  </td>
-                  <td className="sticky-col">
-                    <div className="status-cell">
-                      <ProvenanceBadge state={row.provenance} />
-                      {row.exclusionStatus === 'excluded' ? <Pill tone="danger">제외</Pill> : null}
-                      {row.provenance === 'PARTIAL' ? (
-                        <span className="muted small">
-                          {row.actualCount}/{responses.length}
-                        </span>
-                      ) : null}
-                    </div>
-                  </td>
-                  <td className="mono muted" title={row.combinationId}>
-                    {row.combinationId.replace('cmb_', '').slice(0, 10)}
-                  </td>
-                  {factors.map((factor) => (
-                    <td key={`${row.combinationId}-${factor.factor_id}`} className="factor-cell">
-                      {row.factorLabels[factor.factor_id] ?? '—'}
-                    </td>
-                  ))}
-                  {responses.map((response) => (
-                    <ResponseCells
-                      key={`${row.combinationId}-${response.response_id}`}
-                      row={row}
-                      response={response}
-                      active={active}
-                      editing={editing}
-                      setActive={setActive}
-                      onStartEdit={startEdit}
-                      onCommit={commitCell}
-                      onCancel={() => setEditing(null)}
-                      onMoveDown={() => moveActive(1, 0)}
-                    />
-                  ))}
-                  <td>
-                    {row.issueCount > 0 ? (
-                      <button
-                        type="button"
-                        className="issue-badge"
-                        title={[...row.errors, ...row.warnings].map((issue) => issue.message).join('\n')}
-                        onClick={() => setFilters({ ...filters, text: row.combinationId })}
-                      >
-                        {row.errors.length > 0 ? '⛔' : '⚠'} {row.issueCount}
-                      </button>
-                    ) : (
-                      <span className="muted">—</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {pageRows.length === 0 ? (
-            <Empty title="조건에 맞는 배합이 없습니다" description="검색어나 필터를 조정하세요." />
-          ) : null}
-        </div>
+          onRequestPage={(index) => setPage(Math.floor(index / Math.max(1, pageSize)) + 1)}
+          onWindowChange={setWindowRange}
+          onIssueClick={(rowId) => setFilters({ ...filters, text: rowId })}
+        />
+
+        {shownRows.length === 0 ? (
+          <Empty title="조건에 맞는 배합이 없습니다" description="검색어나 필터를 조정하세요." />
+        ) : null}
 
         <div className="sheet-foot">
           <span className="muted small">
             키보드: 방향키 이동 · Enter 편집 · Tab 다음 열 · Ctrl/Cmd+C 복사 · 붙여넣기(TSV)로 여러 셀 입력
           </span>
           <span className="muted small">
-            {formatInteger(visible.length)}개 중 {formatInteger(pageRows.length)}개 표시 · 검증{' '}
-            {formatDateTime(data.data.validation.checked_at)}
+            {formatInteger(visible.length)}개 중{' '}
+            {formatInteger(virtual ? windowRange.end - windowRange.start : shownRows.length)}개 렌더 · 검증{' '}
+            {data.data.validation ? formatDateTime(data.data.validation.checked_at) : '미응답'}
           </span>
         </div>
       </Panel>
@@ -732,20 +597,27 @@ export function WorksheetScreen({ onNavigate }: { onNavigate: (section: SectionK
           </Button>
         }
       >
-        <div className="validation-row">
-          <Pill tone={data.data.validation.is_valid ? 'ok' : 'danger'}>
-            {data.data.validation.is_valid ? 'VALID' : 'INVALID'}
-          </Pill>
-          <span className="small">오류 {data.data.validation.error_count}</span>
-          <span className="small">경고 {data.data.validation.warning_count}</span>
-          <span className="small">정보 {data.data.validation.info_count}</span>
-          <span className="muted small">
-            실측 {formatInteger(data.data.validation.coverage.actual_measurements)} · 예측{' '}
-            {formatInteger(data.data.validation.coverage.predicted_measurements)} · 미입력{' '}
-            {formatInteger(data.data.validation.coverage.missing_measurements)}
-          </span>
-        </div>
-        {issuesOpen ? (
+        {data.data.validation ? (
+          <div className="validation-row">
+            <Pill tone={data.data.validation.is_valid ? 'ok' : 'danger'}>
+              {data.data.validation.is_valid ? 'VALID' : 'INVALID'}
+            </Pill>
+            <span className="small">오류 {data.data.validation.error_count}</span>
+            <span className="small">경고 {data.data.validation.warning_count}</span>
+            <span className="small">정보 {data.data.validation.info_count}</span>
+            <span className="muted small">
+              실측 {formatInteger(data.data.validation.coverage.actual_measurements)} · 예측{' '}
+              {formatInteger(data.data.validation.coverage.predicted_measurements)} · 미입력{' '}
+              {formatInteger(data.data.validation.coverage.missing_measurements)}
+            </span>
+          </div>
+        ) : (
+          <p className="notice warn small">
+            검증 API 응답을 받지 못했습니다{data.data.validationError ? ` (${data.data.validationError})` : ''}.
+            배합·측정값은 정상 로드되었으므로 워크시트는 계속 사용할 수 있지만, 검증 이슈 표시는 비어 있습니다.
+          </p>
+        )}
+        {issuesOpen && data.data.validation ? (
           data.data.validation.issues.length === 0 ? (
             <p className="muted small">이슈가 없습니다.</p>
           ) : (
@@ -826,134 +698,6 @@ export function WorksheetScreen({ onNavigate }: { onNavigate: (section: SectionK
         ) : null}
       </Modal>
     </div>
-  );
-}
-
-function ResponseSubHeaders({
-  response,
-  sortHeader,
-}: {
-  response: ResponseEntity;
-  sortHeader: (key: SortKey, label: string) => React.ReactElement;
-}) {
-  return (
-    <>
-      <th className="sub actual-head">{sortHeader(`actual:${response.response_id}`, '실측')}</th>
-      <th className="sub predicted-head">
-        {sortHeader(`predicted:${response.response_id}`, '예측')}
-      </th>
-    </>
-  );
-}
-
-function ResponseCells({
-  row,
-  response,
-  active,
-  editing,
-  setActive,
-  onStartEdit,
-  onCommit,
-  onCancel,
-  onMoveDown,
-}: {
-  row: WorksheetRow;
-  response: ResponseEntity;
-  active: CellRef | null;
-  editing: CellRef | null;
-  setActive: (cell: CellRef) => void;
-  onStartEdit: (row: WorksheetRow, response: ResponseEntity) => void;
-  onCommit: (row: WorksheetRow, response: ResponseEntity, text: string) => Promise<boolean>;
-  onCancel: () => void;
-  onMoveDown: () => void;
-}) {
-  const actual = row.actual[response.response_id];
-  const predicted = row.predicted[response.response_id];
-  const isActive = active?.rowId === row.combinationId && active.responseId === response.response_id;
-  const isEditing = editing?.rowId === row.combinationId && editing.responseId === response.response_id;
-  const [draft, setDraft] = useState('');
-
-  useEffect(() => {
-    if (isEditing) {
-      setDraft(actual?.value === null || actual?.value === undefined ? '' : String(actual.value));
-    }
-  }, [isEditing, actual]);
-
-  const cellClass = [
-    'num',
-    'cell',
-    isActive ? 'active' : '',
-    actual ? 'has-actual' : '',
-    !actual && predicted ? 'has-predicted' : '',
-    !actual && !predicted ? 'is-missing' : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
-
-  return (
-    <>
-      <td
-        className={cellClass}
-        tabIndex={-1}
-        title={
-          actual
-            ? `ACTUAL ${formatNumber(actual.value, 4)} · ${formatDateTime(actual.timestamp)} · ${actual.measurement_id}`
-            : '실측값 없음 — 더블클릭 또는 Enter로 입력'
-        }
-        onClick={() => setActive({ rowId: row.combinationId, responseId: response.response_id })}
-        onDoubleClick={() => onStartEdit(row, response)}
-      >
-        {isEditing ? (
-          <input
-            className="cell-input"
-            autoFocus
-            value={draft}
-            aria-label={`${response.display_name} 실측값`}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={async (event) => {
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                onCancel();
-              } else if (event.key === 'Enter') {
-                event.preventDefault();
-                const ok = await onCommit(row, response, draft);
-                onCancel();
-                if (ok) onMoveDown();
-              }
-            }}
-            data-testid={`cell-input-${row.combinationId}-${response.response_id}`}
-          />
-        ) : (
-          <span className="cell-content">
-            {actual ? (
-              <>
-                <span className="prov-glyph actual" aria-hidden="true">●</span>
-                <span className="mono">{formatNumber(actual.value, 4)}</span>
-              </>
-            ) : (
-              <span className="muted">—</span>
-            )}
-          </span>
-        )}
-      </td>
-      <td
-        className="num cell predicted-readonly"
-        title={
-          predicted
-            ? `PREDICTED ${formatNumber(predicted.value, 4)} · model ${predicted.model_version_id ?? '—'}`
-            : '예측값 없음'
-        }
-      >
-        {predicted ? (
-          <span className="cell-content">
-            <span className="prov-glyph predicted" aria-hidden="true">◇</span>
-            <span className="mono">{formatNumber(predicted.value, 4)}</span>
-          </span>
-        ) : (
-          <span className="muted">—</span>
-        )}
-      </td>
-    </>
   );
 }
 
@@ -1181,4 +925,3 @@ function ExportModal({
     </Modal>
   );
 }
-
