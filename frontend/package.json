@@ -1,9 +1,9 @@
 {
   "name": "adop0003-frontend",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
-  "description": "ADOP0003 AMRE — Manufacturing AX Workbench (WO-0004)",
+  "description": "ADOP0003 AMRE — Manufacturing AX Workbench (WO-0004 / WO-R11-0004)",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

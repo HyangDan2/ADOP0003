@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ADOP0003 AMRE R1.0 RC — closed-network server (API + built Workbench UI, one origin).
+"""ADOP0003 AMRE RC — closed-network server (API + built Workbench UI, one origin).
 
 This launcher is release tooling, not product code. It does not modify the frozen
 product: it imports ``create_app()`` exactly as the product ships it (real WO-0001/0002/0003
@@ -62,11 +62,17 @@ def _print_info(here: Path, app_dir: Path, web_dir: Path | None, host: str, port
         except (OSError, ValueError):
             info = {}
 
-    print("ADOP0003 AMRE — R1.0 Release Candidate (closed network)")
+    release = info.get("release", "unknown release")
+    print(f"ADOP0003 AMRE — {release} (closed network)")
     if info:
         print(f"  package          {info.get('package', '-')}")
         print(f"  product SHA      {info.get('product_sha', '-')}")
+        print(f"  contract         {info.get('contract_version', '-')} "
+              f"(revision {info.get('contract_revision', '-')})")
         print(f"  built            {info.get('built_at', '-')} on {info.get('build_platform', '-')}")
+        targets = info.get("targets") or {}
+        if targets:
+            print("  targets          " + ", ".join(f"{name}={status}" for name, status in targets.items()))
     print(f"  product tree     {app_dir}")
     print(f"  database         {os.environ.get('AMRE_DATA_DB', 'var/amre.sqlite3')}")
     print(f"  model registry   {os.environ.get('AMRE_MODEL_REGISTRY', '<db dir>/models/registry.json')}")
@@ -107,7 +113,16 @@ def main(argv: list[str] | None = None) -> int:
         app.mount("/", StaticFiles(directory=str(web_dir), html=True), name="workbench")
 
     _print_info(here, app_dir, web_dir, args.host, args.port)
-    print(f"  contract version {CONTRACT_VERSION}")
+    try:
+        from backend.core.contracts.version import CONTRACT_REVISION
+    except ImportError:  # older product tree without the additive revision marker
+        CONTRACT_REVISION = "-"
+    print(f"  contract version {CONTRACT_VERSION} (revision {CONTRACT_REVISION})")
+    if CONTRACT_REVISION not in ("R1.0", "-"):
+        print(
+            "  upgrade          one-way: this build writes the additive R1.1 keys (as null), and an\n"
+            "                   R1.0 binary rejects those records. Keep R1.1 data with R1.1."
+        )
     sys.stdout.flush()
 
     uvicorn.run(

@@ -96,7 +96,13 @@ export function HistoryScreen({ onNavigate }: { onNavigate: (section: SectionKey
           (item) => item.response_id === response && item.term === term,
         );
         return match
-          ? { x: index, y: match.coefficient, label: `${entry.model.version_label} · ${formatNumber(match.coefficient, 5)}` }
+          ? {
+              x: index,
+              y: match.coefficient,
+              label: `${entry.model.version_label}${
+                entry.model.update_strategy ? ` (${entry.model.update_strategy})` : ''
+              } · ${formatNumber(match.coefficient, 5)}`,
+            }
           : null;
       })
       .filter((point): point is { x: number; y: number; label: string } => point !== null);
@@ -359,6 +365,7 @@ export function HistoryScreen({ onNavigate }: { onNavigate: (section: SectionKey
                     <th>버전</th>
                     <th>상태</th>
                     <th>알고리즘</th>
+                    <th>전략</th>
                     <th>차수</th>
                     <th>교호작용</th>
                     <th className="num">RMSE</th>
@@ -393,6 +400,9 @@ export function HistoryScreen({ onNavigate }: { onNavigate: (section: SectionKey
                           </Pill>
                         </td>
                         <td className="mono small">{model.algorithm}</td>
+                        <td className="mono small" title={model.update_strategy ?? '전략 미기록(R1.0 모델 또는 엔진 미기록)'}>
+                          {model.update_strategy ?? '—'}
+                        </td>
                         <td className="small">{model.preprocessing_config.polynomial_degree}차</td>
                         <td className="small">{model.preprocessing_config.include_interactions ? '사용' : '미사용'}</td>
                         <td className="num mono">{formatMetric(model.evaluation_metrics?.rmse_macro ?? null)}</td>

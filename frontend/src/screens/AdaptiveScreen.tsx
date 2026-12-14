@@ -23,6 +23,15 @@ import {
   TextInput,
 } from '../components/ui';
 import { formatDateTime, formatInteger, formatMetric, formatNumber, formatRate } from '../lib/format';
+import {
+  STRATEGY_SPECS,
+  makeIdempotencyKey,
+  requiresParam,
+  strategyLabel,
+  strategyOutcomeNote,
+  strategySpec,
+  summarizeStrategyRuns,
+} from '../lib/strategies';
 import { settings, type AutoUpdatePolicy } from '../lib/settings';
 import type { SectionKey } from '../app/nav';
 
@@ -65,9 +74,19 @@ export function AdaptiveScreen({ onNavigate }: { onNavigate: (section: SectionKe
     strategy: 'full_retrain',
     auto_promote: false,
     notes: '워크벤치에서 수동 갱신',
+    idempotency_key: makeIdempotencyKey(),
+    forgetting_factor: '0.98',
+    window_size: '500',
+    learning_rate: '0.01',
   });
   const [activeJob, setActiveJob] = useState<UpdateJobFull | null>(null);
   const [jobBusy, setJobBusy] = useState(false);
+  const [strategyBusy, setStrategyBusy] = useState<string | null>(null);
+  // A refusal arrives before any UpdateJob exists, so the job table cannot carry it. Keeping
+  // the API's own words here is what stops a rejected strategy from looking "never tried".
+  const [strategyRefusals, setStrategyRefusals] = useState<Record<string, { message: string; at: string }>>(
+    {},
+  );
 
   const [candidateId, setCandidateId] = useState<string>('');
   const [baseId, setBaseId] = useState<string>('');
@@ -226,12 +245,26 @@ export function AdaptiveScreen({ onNavigate }: { onNavigate: (section: SectionKe
   const requestUpdate = async () => {
     setJobBusy(true);
     try {
+      const strategy = requestForm.strategy as (typeof STRATEGY_SPECS)[number]['value'];
+      const numeric = (value: string): number | null => {
+        if (value.trim() === '') return null;
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? parsed : null;
+      };
       const job = await api.jobs.request(projectId, {
         trigger_type: requestForm.trigger_type as 'manual',
-        strategy: requestForm.strategy as 'full_retrain',
+        strategy,
         auto_promote: requestForm.auto_promote,
         base_model_version_id: baseId || null,
         notes: requestForm.notes,
+        idempotency_key: requestForm.idempotency_key.trim() || null,
+        ...(requiresParam(strategy, 'forgetting_factor')
+          ? { forgetting_factor: numeric(requestForm.forgetting_factor) }
+          : {}),
+        ...(requiresParam(strategy, 'window_size') ? { window_size: numeric(requestForm.window_size) } : {}),
+        ...(requiresParam(strategy, 'learning_rate')
+          ? { learning_rate: numeric(requestForm.learning_rate) }
+          : {}),
       });
       setActiveJob(job);
       toast.push('갱신 작업을 요청했습니다. 이제 후보 학습을 실행하세요.', 'ok');
@@ -263,6 +296,52 @@ export function AdaptiveScreen({ onNavigate }: { onNavigate: (section: SectionKe
       toast.push(errorMessage(cause), 'danger');
     } finally {
       setJobBusy(false);
+    }
+  };
+
+
+  /**
+   * Executes one strategy against the current base model and records the outcome the server
+   * returns. A strategy this build cannot run ends as a FAILED job with its reason — that is
+   * the evidence a comparison needs, so nothing is faked or silently replaced here.
+   */
+  const runStrategy = async (strategy: (typeof STRATEGY_SPECS)[number]['value']) => {
+    setStrategyBusy(strategy);
+    try {
+      const job = await api.jobs.request(projectId, {
+        trigger_type: 'manual',
+        strategy,
+        auto_promote: false,
+        base_model_version_id: baseId || null,
+        notes: `전략 비교 실행 · ${strategy}`,
+        idempotency_key: makeIdempotencyKey(`cmp-${strategy}`),
+        ...(requiresParam(strategy, 'forgetting_factor')
+          ? { forgetting_factor: Number(requestForm.forgetting_factor) || null }
+          : {}),
+        ...(requiresParam(strategy, 'window_size') ? { window_size: Number(requestForm.window_size) || null } : {}),
+        ...(requiresParam(strategy, 'learning_rate')
+          ? { learning_rate: Number(requestForm.learning_rate) || null }
+          : {}),
+      });
+      const trained = await api.jobs.train(job.job_id);
+      setActiveJob(trained);
+      if (trained.candidate_model_id) setCandidateId(trained.candidate_model_id);
+      toast.push(
+        `${strategy} · ${trained.status}${trained.error ? ` · ${trained.error.message}` : ''}`,
+        trained.status === 'SUCCEEDED' ? 'ok' : 'warn',
+      );
+      jobs.reload();
+      models.reload();
+      reloadDetail();
+    } catch (cause) {
+      const message = isApiError(cause) ? cause.message : errorMessage(cause);
+      setStrategyRefusals((current) => ({
+        ...current,
+        [strategy]: { message, at: new Date().toISOString() },
+      }));
+      toast.push(message, 'danger');
+    } finally {
+      setStrategyBusy(null);
     }
   };
 
@@ -443,16 +522,14 @@ export function AdaptiveScreen({ onNavigate }: { onNavigate: (section: SectionKe
                 ]}
               />
             </Field>
-            <Field label="전략">
+            <Field label="전략" hint={strategySpec(requestForm.strategy)?.summary}>
               <Select
                 value={requestForm.strategy}
                 onChange={(value) => setRequestForm({ ...requestForm, strategy: value })}
-                options={[
-                  { value: 'full_retrain', label: 'full_retrain' },
-                  { value: 'incremental', label: 'incremental' },
-                  { value: 'windowed', label: 'windowed' },
-                  { value: 'challenger', label: 'challenger' },
-                ]}
+                options={STRATEGY_SPECS.map((spec) => ({
+                  value: spec.value,
+                  label: `${spec.value} · ${spec.label}`,
+                }))}
               />
             </Field>
             <Field label="기준 모델">
@@ -471,14 +548,62 @@ export function AdaptiveScreen({ onNavigate }: { onNavigate: (section: SectionKe
             <Field label="메모">
               <TextInput value={requestForm.notes} onChange={(value) => setRequestForm({ ...requestForm, notes: value })} />
             </Field>
+            {requiresParam(requestForm.strategy as (typeof STRATEGY_SPECS)[number]['value'], 'forgetting_factor') ? (
+              <Field label="forgetting_factor" hint="(0, 1] · 1.0 = 망각 없음">
+                <TextInput
+                  type="number"
+                  min={0.01}
+                  max={1}
+                  step={0.01}
+                  value={requestForm.forgetting_factor}
+                  onChange={(value) => setRequestForm({ ...requestForm, forgetting_factor: value })}
+                />
+              </Field>
+            ) : null}
+            {requiresParam(requestForm.strategy as (typeof STRATEGY_SPECS)[number]['value'], 'window_size') ? (
+              <Field label="window_size" hint="유지할 최근 관측 수 (≥1)">
+                <TextInput
+                  type="number"
+                  min={1}
+                  value={requestForm.window_size}
+                  onChange={(value) => setRequestForm({ ...requestForm, window_size: value })}
+                />
+              </Field>
+            ) : null}
+            {requiresParam(requestForm.strategy as (typeof STRATEGY_SPECS)[number]['value'], 'learning_rate') ? (
+              <Field label="learning_rate" hint="경사 기반 전략의 보폭 (>0)">
+                <TextInput
+                  type="number"
+                  min={0.0001}
+                  step={0.001}
+                  value={requestForm.learning_rate}
+                  onChange={(value) => setRequestForm({ ...requestForm, learning_rate: value })}
+                />
+              </Field>
+            ) : null}
           </div>
+          <Field label="멱등 키 (idempotency_key)" hint="같은 키로 다시 요청하면 새 작업을 만들지 않습니다(계약상 키 1개 → 작업 1개).">
+            <div className="inline-controls">
+              <TextInput
+                value={requestForm.idempotency_key}
+                onChange={(value) => setRequestForm({ ...requestForm, idempotency_key: value })}
+              />
+              <Button
+                size="sm"
+                onClick={() => setRequestForm({ ...requestForm, idempotency_key: makeIdempotencyKey() })}
+              >
+                새 키
+              </Button>
+            </div>
+          </Field>
           <Checkbox
             checked={requestForm.auto_promote}
             onChange={(checked) => setRequestForm({ ...requestForm, auto_promote: checked })}
             label="auto_promote (게이트 통과 시 자동 승격 요청)"
           />
           <p className="muted small">
-            auto_promote는 작업 레코드의 요청 값입니다. 실제 승격은 검증·비교 게이트를 통과해야 합니다.
+            auto_promote는 작업 레코드의 요청 값입니다. 실제 승격은 검증·비교 게이트를 통과해야 합니다. 계약이
+            값을 받아도 이 빌드가 실행하지 못하는 전략은 조용히 대체하지 않고 작업 실패로 기록됩니다.
           </p>
         </Panel>
 
@@ -543,6 +668,48 @@ export function AdaptiveScreen({ onNavigate }: { onNavigate: (section: SectionKe
               </ol>
               <KeyValue
                 items={[
+                  { key: '전략', value: `${strategyLabel(activeJob.strategy)} (${activeJob.strategy})` },
+                  {
+                    key: '멱등 키',
+                    value: (
+                      <span className="mono small">
+                        {activeJob.idempotency_key ?? `작업 기록 없음 · 요청 값 ${requestForm.idempotency_key || '—'}`}
+                      </span>
+                    ),
+                  },
+                  ...(requiresParam(activeJob.strategy, 'forgetting_factor')
+                    ? [
+                        {
+                          key: 'forgetting_factor',
+                          value:
+                            activeJob.forgetting_factor === null || activeJob.forgetting_factor === undefined
+                              ? '기록 없음 (엔진 미기록)'
+                              : formatNumber(activeJob.forgetting_factor, 4),
+                        },
+                      ]
+                    : []),
+                  ...(requiresParam(activeJob.strategy, 'window_size')
+                    ? [
+                        {
+                          key: 'window_size',
+                          value:
+                            activeJob.window_size === null || activeJob.window_size === undefined
+                              ? '기록 없음 (엔진 미기록)'
+                              : formatInteger(activeJob.window_size),
+                        },
+                      ]
+                    : []),
+                  ...(requiresParam(activeJob.strategy, 'learning_rate')
+                    ? [
+                        {
+                          key: 'learning_rate',
+                          value:
+                            activeJob.learning_rate === null || activeJob.learning_rate === undefined
+                              ? '기록 없음 (엔진 미기록)'
+                              : formatNumber(activeJob.learning_rate, 5),
+                        },
+                      ]
+                    : []),
                   { key: '후보 모델', value: <span className="mono small">{activeJob.candidate_model_id ?? '—'}</span> },
                   { key: '스냅샷', value: <span className="mono small">{activeJob.snapshot_id ?? '—'}</span> },
                   { key: '요청자', value: activeJob.requested_by },
@@ -558,6 +725,20 @@ export function AdaptiveScreen({ onNavigate }: { onNavigate: (section: SectionKe
                     reason: String(value),
                   }))}
                 />
+              ) : null}
+              {activeJob.status === 'FAILED' ? (
+                <div className="notice warn small">
+                  <strong>복구 안내</strong> · 실패 사유가 엔진 미지원이면 그 전략은 이 빌드에서 실행할 수
+                  없습니다. 같은 멱등 키로 다시 요청하면 이미 있는 작업이 반환되므로, 정말 다시 실행하려면
+                  &lsquo;새 키&rsquo;를 발급하세요. 기준선(<code>full_retrain</code>)은 항상 남아 있습니다.
+                  진행률·단계는 서버 작업 레코드에서 다시 읽으므로 화면을 닫아도 이어집니다.
+                </div>
+              ) : null}
+              {activeJob.status === 'SUCCEEDED' && activeJob.candidate_model_id ? (
+                <p className="muted small">
+                  후보 <code>{activeJob.candidate_model_id}</code>가 생성되었습니다. 아래 비교·게이트에서 승격
+                  여부를 판단하세요.
+                </p>
               ) : null}
             </>
           ) : (
@@ -898,12 +1079,7 @@ export function AdaptiveScreen({ onNavigate }: { onNavigate: (section: SectionKe
               <Select
                 value={policy.strategy}
                 onChange={(value) => savePolicy({ ...policy, strategy: value as AutoUpdatePolicy['strategy'] })}
-                options={[
-                  { value: 'full_retrain', label: 'full_retrain' },
-                  { value: 'incremental', label: 'incremental' },
-                  { value: 'windowed', label: 'windowed' },
-                  { value: 'challenger', label: 'challenger' },
-                ]}
+                options={STRATEGY_SPECS.map((spec) => ({ value: spec.value, label: spec.value }))}
               />
             </Field>
             <Field label="최소 신규 실측 수">
@@ -926,12 +1102,13 @@ export function AdaptiveScreen({ onNavigate }: { onNavigate: (section: SectionKe
           <Button
             size="sm"
             onClick={() => {
-              setRequestForm({
+              setRequestForm((current) => ({
+                ...current,
                 trigger_type: policy.trigger,
                 strategy: policy.strategy,
                 auto_promote: policy.autoPromote,
                 notes: `정책 적용 (${policy.minNewActuals}건 이상 신규 실측)`,
-              });
+              }));
               toast.push('정책 값을 갱신 요청 폼에 적용했습니다.', 'info');
             }}
           >
@@ -944,6 +1121,92 @@ export function AdaptiveScreen({ onNavigate }: { onNavigate: (section: SectionKe
           <p className="muted small">검증 커버리지 {formatRate(validation.data ? validation.data.coverage.actual_measurements / Math.max(1, validation.data.coverage.included_combination_count * validation.data.coverage.response_count) : null)}</p>
         </Panel>
       </div>
+
+      <Panel
+        title="전략 비교 (Adaptive 2.0)"
+        subtitle="계약의 6개 전략을 이 프로젝트의 실제 UpdateJob 기록으로 비교합니다. 실행하지 않은 전략은 '기록 없음'으로 남고, 실행할 수 없는 전략은 실패 사유가 그대로 표시됩니다."
+        flush
+      >
+        <table className="dense strategy-table">
+          <thead>
+            <tr>
+              <th>전략</th>
+              <th>계약</th>
+              <th className="num">시도</th>
+              <th className="num">성공</th>
+              <th className="num">실패</th>
+              <th>최근 상태</th>
+              <th className="num">최근 소요</th>
+              <th>판정</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {summarizeStrategyRuns(jobs.data ?? []).map((summary) => (
+              <tr key={summary.strategy} className={summary.proven ? 'active-row' : ''}>
+                <td>
+                  <div className="strategy-name">
+                    <span className="mono small">{summary.strategy}</span>
+                    <span className="muted small">{summary.label}</span>
+                  </div>
+                </td>
+                <td className="small muted">{strategySpec(summary.strategy)?.since ?? '—'}</td>
+                <td className="num mono">{formatInteger(summary.attempts)}</td>
+                <td className="num mono">{formatInteger(summary.succeeded)}</td>
+                <td className="num mono">{formatInteger(summary.failed)}</td>
+                <td>
+                  {summary.lastStatus ? (
+                    <Pill
+                      tone={
+                        summary.lastStatus === 'SUCCEEDED'
+                          ? 'ok'
+                          : summary.lastStatus === 'FAILED'
+                            ? 'danger'
+                            : 'info'
+                      }
+                    >
+                      {summary.lastStatus}
+                    </Pill>
+                  ) : (
+                    <span className="muted small">기록 없음</span>
+                  )}
+                </td>
+                <td className="num mono">
+                  {summary.lastDurationSeconds === null ? '—' : `${formatNumber(summary.lastDurationSeconds, 2)}s`}
+                </td>
+                <td className="small" title={summary.lastReason ?? strategyRefusals[summary.strategy]?.message}>
+                  {strategyOutcomeNote(summary)}
+                  {summary.attempts === 0 && strategyRefusals[summary.strategy] ? (
+                    <>
+                      <br />
+                      <span className="neg">
+                        요청 거절 · {strategyRefusals[summary.strategy].message} (
+                        {formatDateTime(strategyRefusals[summary.strategy].at)})
+                      </span>
+                    </>
+                  ) : null}
+                </td>
+                <td>
+                  <Button
+                    size="sm"
+                    onClick={() => runStrategy(summary.strategy)}
+                    busy={strategyBusy === summary.strategy}
+                    disabled={strategyBusy !== null || jobBusy}
+                    title="이 전략으로 갱신 작업을 요청하고 후보 학습까지 실행합니다(자동 승격 없음)."
+                  >
+                    실행
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="muted small">
+          성공/실패는 작업 레코드의 status만 셉니다. 성능 우위 판단은 아래 후보 vs 운영 비교와 Gate A §6.2
+          기준(정상 구간 ≤ ×1.005, 드리프트 ≤ ×1.05)으로 합니다. 전략 실행은 후보 모델을 만들 뿐 운영 모델을
+          바꾸지 않습니다.
+        </p>
+      </Panel>
 
       <Panel title="최근 작업" subtitle="전체 이력은 이력·설정에서 확인합니다." flush>
         {jobs.loading ? (

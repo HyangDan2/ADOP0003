@@ -2027,3 +2027,91 @@ table.sheet td.factor-cell {
     max-width: none;
   }
 }
+
+/* ------------------------------------------------- R1.1 workbench additions */
+
+/* Virtualized worksheet: spacer rows keep the scrollbar honest without DOM rows. */
+table.sheet tr.pad-row td {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+table.sheet[data-virtual='true'] tbody tr:not(.pad-row) {
+  height: 26px;
+}
+
+.strategy-table .strategy-name {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.strategy-table td.small {
+  max-width: 320px;
+}
+
+.uncertainty-table td.num,
+.uncertainty-table th.num {
+  white-space: nowrap;
+}
+
+.interval-legend {
+  border-left: 2px solid var(--line-strong);
+  padding-left: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+
+.optional-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) 0;
+  border-top: 1px dashed var(--line);
+  margin-top: var(--space-2);
+}
+
+.optional-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 110px;
+}
+
+.optional-metric .mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.optional-metric.verdict.valid .pill {
+  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+}
+
+.optional-metric-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.tutorial-track {
+  display: flex;
+  gap: 4px;
+  padding: 0 var(--space-3) var(--space-2);
+}
+
+.tutorial-track button {
+  flex: 1;
+  font-size: 11px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  background: var(--bg-inset);
+  color: var(--text-muted);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.tutorial-track button.active {
+  border-color: var(--accent);
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-inset));
+}
