@@ -31,16 +31,33 @@ integration can inject a shared implementation so WO-0003 sees the same registry
 | `engine.py` | `RegressionEngine` — the 12 frozen protocol methods + extended analysis API |
 | `dataset.py` | `DatasetBundle`, WO-0001 adapter, snapshot payload hash check, training-row preparation |
 | `features.py` | Feature layout, dummy/ordinal encoding, polynomial terms, interactions, imputation, scaling, prediction replay |
-| `algorithms.py` | OLS / Ridge / Lasso, hyperparameter policy, identifiability, VIF, condition number, standard errors |
+| `algorithms.py` | OLS / Ridge / Lasso / Huber, hyperparameter policy, identifiability, VIF, condition number, standard errors |
 | `fitting.py` | Shared fit path (preprocessor → per-response linear models) |
 | `splitting.py` | Formulation-grouped holdout and k-fold CV |
 | `degree.py` | REV.01 1차 vs 2차 comparison and `DegreeComparison` record |
 | `metrics.py` | R², adjusted R², MAE, RMSE, MAPE, residual summaries, Durbin-Watson |
-| `constraints.py` | bounded / percentage / sum-100 detection and auditable proportional correction |
+| `constraints.py` | bounded / percentage / sum-100 detection, auditable proportional correction and the opt-in bounded simplex projection |
+| `uncertainty.py` | Prediction vs confidence intervals (PI = t·s·√(1+h), CI = t·s·√h), leverage geometry, coverage |
+| `diagnostics.py` | VIF/condition summary, studentized residuals, Cook's distance, leverage, outlier ids |
 | `analysis.py` | Raw vs standardized coefficients, residuals, factor/interaction impact, prediction explanation |
 | `artifacts.py` | JSON artifact, checksum, strict deserialization |
 | `benchmark.py` | Offline benchmark report (`python3 -m backend.modules.regression.benchmark`) |
 | `synthetic.py` | Deterministic synthetic datasets with known truth (numerical verification) |
+
+## 2.1 R1.1 additions (WO-R11-0002 — Numerical Reliability)
+
+Detail, measurements and limits: [`docs/regression/R11_NUMERICAL_REPORT.md`](../../../docs/regression/R11_NUMERICAL_REPORT.md).
+
+| Addition | Contract surface (already frozen in R1.1) | Default behaviour |
+| --- | --- | --- |
+| Configurable constraint enforcement (`sum_100_correction`: `report`/`proportional`/`bounded`, `bounds`: `report`/`clip`) | `PredictionRecord.constraint_applied`, `EvaluationMetrics.constraint_violation_rate` | `report`/`report` — R1.0 behaviour, values never touched |
+| Prediction **and** confidence intervals | `PredictionRecord.prediction_interval_*`, `confidence_interval_*`, `interval_level`, `EvaluationMetrics.interval_coverage` | Computed for every fitted model; `null` when the evidence is missing |
+| VIF / condition number / studentized residuals / Cook's distance / leverage / outlier ids / adjusted R² / raw terms | `ModelVersion.training_diagnostics`, `ModelCoefficients.raw_terms`, `EvaluationMetrics.adjusted_r2_macro` | Always computed from the fitted rows |
+| `huber` robust regression (IRLS) | `AlgorithmName.huber` | Available; `elastic_net`/`polynomial`/tree models remain 422 |
+
+Performance: the per-row `set(split.*)` rebuild in the holdout/CV split selection was
+hoisted out of the loops (quadratic → linear). 100,100-measurement fit: 6.3–6.9 s → 1.6 s
+(5-fold CV 32 s → 2.8 s), peak RSS 250 → 268 MB.
 
 ## 3. Fit pipeline
 
@@ -131,7 +148,7 @@ warnings, dropped columns), `ModelCoefficients.raw_terms`.
 ## 7. Commands
 
 ```bash
-python3 -m pytest tests/modules/regression -q   # 80 passed (WO-0002 suite)
+python3 -m pytest tests/modules/regression -q   # 144 passed (WO-0002 + WO-R11-0002 suites)
 python3 -m pytest tests/contracts -q            # 153 passed (unchanged)
 python3 -m backend.modules.regression.benchmark
 python3 scripts/contract_manifest.py --check    # manifest OK

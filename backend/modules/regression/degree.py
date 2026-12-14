@@ -100,10 +100,10 @@ def evaluate_degree(
 ) -> tuple[DegreeEvaluation, FitResult | None]:
     degree_config = config.model_copy(update={"polynomial_degree": degree})
     layout = FeatureLayout.build(specs, degree_config)
-    train_rows = [row for row in rows if row.combination_id in set(split.train_ids)]
-    validation_rows = [
-        row for row in rows if row.combination_id in set(split.validation_ids)
-    ]
+    train_ids = set(split.train_ids)
+    validation_ids = set(split.validation_ids)
+    train_rows = [row for row in rows if row.combination_id in train_ids]
+    validation_rows = [row for row in rows if row.combination_id in validation_ids]
     base = {
         "degree": degree,
         "train_formulations": len({row.combination_id for row in train_rows}),

@@ -1,8 +1,10 @@
-"""Linear algorithms for R1.0 — OLS/multiple linear regression, Ridge and Lasso.
+"""Linear algorithms — OLS/multiple linear regression, Ridge, Lasso and Huber.
 
-Only the three frozen algorithms exist (``ols``, ``ridge``, ``lasso``); anything else
-is a ``VALIDATION_ERROR``. Polynomial degree and interactions are feature settings on
-the design matrix, never algorithms.
+``ols``, ``ridge`` and ``lasso`` are the R1.0 algorithms; R1.1 adds ``huber``
+(``ADOP0003-CO-0003`` WO-R11-0002) as the robust-regression candidate of the same
+linear family. Anything else is a ``VALIDATION_ERROR``; tree models stay outside the
+contract. Polynomial degree and interactions are feature settings on the design
+matrix, never algorithms.
 
 Numerical conventions
 ---------------------
@@ -10,11 +12,21 @@ Numerical conventions
   the response is centred and scaled internally, so one ``alpha`` means the same
   thing for every response and every sample size.
 * ``ols`` reports an explicit unidentifiability error when the design loses rank.
-  ``ridge``/``lasso`` stay defined on rank-deficient designs and record a warning
-  instead — collinearity is never silently swallowed.
-* Standard errors are OLS-exact; for ridge they are the regularized sandwich
-  approximation, and Lasso reports none (no closed-form sampling variance).
+  ``ridge``/``lasso``/``huber`` stay defined on rank-deficient designs and record a
+  warning instead — collinearity is never silently swallowed.
+* ``huber`` is fitted by iteratively reweighted least squares (IRLS) with the Huber
+  weight ``min(1, c/|r|)``, ``c = epsilon * 1.4826 * median(|r - median(r)|)``: the
+  scale is re-estimated from the residuals at every iteration, so the fit does not
+  depend on the response unit and gross measurement errors lose their leverage while
+  ordinary residuals keep full weight. It is still a *linear* model — the trims are
+  weights, not a different model shape — so its coefficients are read exactly like
+  OLS's.
+* Standard errors are OLS-exact. Ridge and Huber report a sandwich approximation
+  (Huber's weights enter as a weighted sandwich), and Lasso reports none (no
+  closed-form sampling variance).
 * VIF and the condition number are always computed and reported.
+* Convergence is explicit: an IRLS run that does not settle within ``max_iter`` keeps
+  its last iterate and records a warning — it is never reported as converged.
 """
 
 from __future__ import annotations
@@ -33,14 +45,18 @@ DEFAULT_HYPERPARAMETERS: dict[AlgorithmName, dict[str, float]] = {
     AlgorithmName.OLS: {},
     AlgorithmName.RIDGE: {"alpha": 1.0},
     AlgorithmName.LASSO: {"alpha": 0.1, "max_iter": 5000, "tol": 1e-8},
+    # Huber tuning constant in residual standard deviations: 1.345 keeps ~95%
+    # asymptotic efficiency under a Gaussian error model (standard choice).
+    AlgorithmName.HUBER: {"epsilon": 1.345, "max_iter": 200, "tol": 1e-8},
 }
-#: Algorithms the contract accepts but this build cannot execute (ADOP0003-CO-0003
-#: WO-R11-0002 implements ``huber``). Kept explicit so a contract-valid request fails
-#: with a clear error instead of an internal one.
+#: Algorithms the contract accepts but this build cannot execute. Empty for R1.1
+#: (``huber`` is implemented); the mechanism stays so a future contract value that
+#: this build cannot run fails with a clear error instead of an internal one.
 UNIMPLEMENTED_ALGORITHMS: frozenset[AlgorithmName] = frozenset(
     set(AlgorithmName) - set(DEFAULT_HYPERPARAMETERS)
 )
-CONSTRAINT_POLICIES = {"report", "proportional"}
+CONSTRAINT_POLICIES = {"report", "proportional", "bounded"}
+CONSTRAINT_BOUND_POLICIES = {"report", "clip"}
 VIF_WARNING = 10.0
 CONDITION_WARNING = 1e10
 ZERO_VARIANCE = 1e-12
@@ -59,6 +75,10 @@ class LinearSolution:
     degrees_of_freedom: int = 0
     response_scale: float = 1.0
     nonzero_terms: int = 0
+    iterations: int = 0
+    converged: bool = True
+    robust_scale: float | None = None
+    weights: np.ndarray | None = None
 
     def as_mapping(self, columns: Sequence[str]) -> dict[str, float]:
         return {column: float(value) for column, value in zip(columns, self.coefficients)}
@@ -81,8 +101,13 @@ def resolve_hyperparameters(
     """Merge defaults, reject unknown settings, and record the applied policy.
 
     ``constraints`` is a reserved settings block (not an algorithm hyperparameter):
-    ``{"sum_100_correction": "report" | "proportional"}``. It is stored on the model
-    version so prediction replays the same constraint handling.
+
+    * ``sum_100_correction`` — ``report`` | ``proportional`` | ``bounded``
+    * ``bounds`` — ``report`` | ``clip``
+
+    It is stored on the model version so prediction replays the same constraint
+    handling. Only the keys the caller supplied are recorded (plus the R1.0
+    ``sum_100_correction`` default), so an R1.0 model record keeps its exact shape.
     """
 
     name = resolve_algorithm(algorithm)
@@ -115,13 +140,19 @@ def resolve_hyperparameters(
         resolved["alpha"] = alpha
         resolved["max_iter"] = int(_number(resolved["max_iter"], "lasso max_iter", minimum=1))
         resolved["tol"] = _number(resolved["tol"], "lasso tol", minimum=0.0, strict=True)
+    elif name is AlgorithmName.HUBER:
+        resolved["epsilon"] = _number(
+            resolved["epsilon"], "huber epsilon", minimum=0.0, strict=True
+        )
+        resolved["max_iter"] = int(_number(resolved["max_iter"], "huber max_iter", minimum=1))
+        resolved["tol"] = _number(resolved["tol"], "huber tol", minimum=0.0, strict=True)
 
     constraints = given.get("constraints", {})
     if constraints is None:
         constraints = {}
     if not isinstance(constraints, Mapping):
         raise ValidationError("constraints hyperparameters must be an object")
-    unknown_constraints = set(constraints) - {"sum_100_correction"}
+    unknown_constraints = set(constraints) - {"sum_100_correction", "bounds"}
     if unknown_constraints:
         raise ValidationError(
             f"unknown constraint settings: {sorted(unknown_constraints)}"
@@ -129,13 +160,21 @@ def resolve_hyperparameters(
     policy = str(constraints.get("sum_100_correction", "report"))
     if policy not in CONSTRAINT_POLICIES:
         raise ValidationError(
-            "sum_100_correction must be one of 'report' or 'proportional'"
+            "sum_100_correction must be one of 'report', 'proportional' or 'bounded'"
         )
-    resolved["constraints"] = {"sum_100_correction": policy}
+    resolved_constraints: dict[str, str] = {"sum_100_correction": policy}
+    if "bounds" in constraints:
+        bounds = str(constraints.get("bounds"))
+        if bounds not in CONSTRAINT_BOUND_POLICIES:
+            raise ValidationError("bounds must be one of 'report' or 'clip'")
+        resolved_constraints["bounds"] = bounds
+    resolved["constraints"] = resolved_constraints
     return resolved
 
 
 def constraint_policy(model_hyperparameters: Mapping[str, Any]) -> str:
+    """R1.0 accessor for the sum-100 policy token (kept for compatibility)."""
+
     constraints = model_hyperparameters.get("constraints") or {}
     if isinstance(constraints, Mapping):
         policy = str(constraints.get("sum_100_correction", "report"))
@@ -261,6 +300,48 @@ def fit_linear(
             solution, std_errors=std.astype(float), warnings=tuple(warnings)
         )
 
+    if name is AlgorithmName.HUBER:
+        epsilon = float(hyperparameters["epsilon"])
+        max_iter = int(hyperparameters["max_iter"])
+        tol = float(hyperparameters["tol"])
+        beta, weights, robust_scale, iterations, converged = _huber_irls(
+            matrix, centered, epsilon=epsilon, max_iter=max_iter, tol=tol
+        )
+        if not converged:
+            warnings.append(
+                f"huber IRLS가 {iterations}회 안에 수렴하지 않았다 (tol={tol:g});"
+                " 마지막 반복 결과를 그대로 쓴다"
+            )
+        solution = _post_fit(
+            beta, y_mean, scale, matrix, centered, rank, condition, vif, warnings
+        )
+        residual = centered - matrix @ beta
+        effective = float(np.count_nonzero(weights < 1.0))
+        if effective:
+            warnings.append(
+                f"huber: {effective}/{n}개 관측에 1 미만의 가중치가 적용됐다"
+                f" (epsilon={epsilon:g}, robust scale={robust_scale:.3g})"
+            )
+        sigma2 = float(np.sum(weights * residual**2)) / max(n - rank, 1)
+        weighted_design = matrix * weights[:, None]
+        information = matrix.T @ weighted_design
+        try:
+            inverse = np.linalg.inv(information)
+        except np.linalg.LinAlgError:
+            inverse = np.linalg.pinv(information)
+        meat = weighted_design.T @ weighted_design
+        covariance = inverse @ meat @ inverse
+        std = np.sqrt(np.clip(np.diag(covariance) * sigma2, 0.0, None)) * scale
+        return _replace(
+            solution,
+            std_errors=std.astype(float),
+            warnings=tuple(warnings),
+            iterations=iterations,
+            converged=converged,
+            robust_scale=float(robust_scale * scale),
+            weights=weights,
+        )
+
     # -- lasso ------------------------------------------------------------
     alpha = float(hyperparameters["alpha"])
     max_iter = int(hyperparameters["max_iter"])
@@ -383,6 +464,62 @@ def _replace(solution: LinearSolution, **updates: Any) -> LinearSolution:
     return LinearSolution(**data)
 
 
+def _huber_irls(
+    matrix: np.ndarray,
+    centered: np.ndarray,
+    *,
+    epsilon: float,
+    max_iter: int,
+    tol: float,
+) -> tuple[np.ndarray, np.ndarray, float, int, bool]:
+    """Iteratively reweighted least squares for the Huber M-estimator.
+
+    Returns ``(beta, weights, robust_scale, iterations, converged)``. The residual
+    scale is the normalised MAD of the current residuals, so the cutoff
+    ``epsilon * scale`` adapts to the data instead of a hand-picked absolute value.
+    Starting from the OLS solution keeps the run deterministic and makes an exact fit
+    (all residuals ~0) terminate immediately with unit weights.
+    """
+
+    n, p = matrix.shape
+    beta, *_ = np.linalg.lstsq(matrix, centered, rcond=None)
+    weights = np.ones(n, dtype=float)
+    robust_scale = 0.0
+    converged = False
+    iterations = 0
+    for iteration in range(1, max_iter + 1):
+        residual = centered - matrix @ beta
+        robust_scale = 1.4826 * float(
+            np.median(np.abs(residual - float(np.median(residual))))
+        )
+        if not math.isfinite(robust_scale) or robust_scale <= ZERO_VARIANCE:
+            robust_scale = float(np.std(residual))
+        if not math.isfinite(robust_scale) or robust_scale <= ZERO_VARIANCE:
+            # Residuals are numerically zero: the OLS solution is already exact.
+            converged = True
+            iterations = iteration
+            break
+        cutoff = epsilon * robust_scale
+        magnitude = np.abs(residual)
+        weights = np.where(
+            magnitude <= cutoff, 1.0, cutoff / np.maximum(magnitude, 1e-300)
+        )
+        weighted = matrix * weights[:, None]
+        information = matrix.T @ weighted
+        rhs = weighted.T @ centered
+        try:
+            updated = np.linalg.solve(information, rhs)
+        except np.linalg.LinAlgError:
+            updated = np.linalg.pinv(information) @ rhs
+        change = float(np.max(np.abs(updated - beta))) if p else 0.0
+        beta = updated
+        iterations = iteration
+        if change <= tol:
+            converged = True
+            break
+    return beta, weights, robust_scale, iterations, converged
+
+
 def _soft_threshold(value: float, threshold: float) -> float:
     if value > threshold:
         return value - threshold
@@ -423,6 +560,7 @@ def _coordinate_descent(
 __all__ = [
     "DEFAULT_HYPERPARAMETERS",
     "CONSTRAINT_POLICIES",
+    "CONSTRAINT_BOUND_POLICIES",
     "LinearSolution",
     "UnidentifiableRegressionError",
     "resolve_algorithm",
