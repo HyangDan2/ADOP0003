@@ -5,11 +5,11 @@
 # Delivered binaries are not committed (76 MiB / 919 KiB). Their hashes:
 #   412c6756f01ebe2dda7ac8c42b351e7df5751cbcd180489bdd3d5703fcb0e870  adop0003-amre-R1.0-rc-20e96fc-linux-x86_64-py312.tar.gz (79,919,846 B)
 #   2e458c89613de94b0392901a012d93b3ba580a89d1bf5dd609c610b7eed7a5b3  evidence-rc.tar.gz (940,664 B)
-# The package carries its own SHA256SUMS.txt for its 282 files.
+# The package carries its own SHA256SUMS.txt with 282 entries for its 283 files.
 #
 fa78ecfeb67d8b8d94c9df697b85a7a0ea89c99dc0c6c2cf0ba7dd94733f2a78  release/USER_MANUAL.md
-02aa35797a181193fb2a37504670d5d9dd363609e68ad651503240bdb618dbc7  release/RELEASE_MANIFEST.md
-6e6436b37015f41b3051dee93358f051167053c8e7b85a7ba824f6b14f9bea76  release/CLOSURE_REPORT.md
+82eb41bd0b02bd83732d5dd6a7856280e80dc5d22428a159350d3f77f3c7ef71  release/RELEASE_MANIFEST.md
+8749175cb571c6af83b9f24d955acb9124c5d23d696b8ff7941c255d44ba69c6  release/CLOSURE_REPORT.md
 65062935c9588894ac0b5b8bd8c59748a0f0a4ddc097f20bace2907d98ef542e  release/UAT_GUIDE.md
 edeaefc80efc44cce9cc6bcbf6244da8cca0b86eea23e97179767f584a4f728f  release/package/install.sh
 b145493d2ad02eabb99a34941798952a8061593add2800d1c86f61e4f9f42a7d  release/package/start.sh

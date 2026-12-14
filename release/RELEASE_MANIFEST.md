@@ -14,7 +14,7 @@
 | 패키지 파일 | `adop0003-amre-R1.0-rc-20e96fc-linux-x86_64-py312.tar.gz` |
 | 크기 | 79,919,846 bytes (76.2 MiB) |
 | **SHA-256** | `412c6756f01ebe2dda7ac8c42b351e7df5751cbcd180489bdd3d5703fcb0e870` |
-| 패키지 내 파일 수 | 282 (제품 트리 239 · wheel 27 · 런처/스크립트/문서 16) |
+| 패키지 내 파일 수 | 283 (자체 `SHA256SUMS.txt` 포함) — 제품 트리 239 · wheel 27 · web 3 · rc 5 · 설치/런처/문서 9, 해시 목록 항목 282 |
 | 전달 위치(작업 환경) | `/workspace/artifacts/adop0003-r1.0-rc/out/adop0003-amre-R1.0-rc-20e96fc-linux-x86_64-py312.tar.gz` |
 | 검증 증거 번들 | `/workspace/artifacts/adop0003-r1.0-rc/evidence-rc.tar.gz`<br>SHA-256 `2e458c89613de94b0392901a012d93b3ba580a89d1bf5dd609c610b7eed7a5b3` (940,664 B) |
 | 검증 증거 원본 | `/workspace/artifacts/adop0003-r1.0-rc/evidence-final/` |
@@ -61,7 +61,7 @@
 | `web/index.html` | `9388cd5a899c7aeaabd6ecd03c592adbee2e1685c224b7d067aaf8bf719806fe` |
 | `web/assets/index-BzgG91lD.js` | `a14aafefff537affcfd13b559b8b0a0bfa7160d80efc0ba695b2200ef675e23d` |
 | `web/assets/index-Dg16A-br.css` | `efd7caedf4579087efb99e863a8850ebd717ec2c2524b18d486ae3e0c3512ba8` |
-| 패키지 내 전체 목록 | `SHA256SUMS.txt` (282 files, `sha256sum -c` 전건 일치) |
+| 패키지 내 전체 목록 | `SHA256SUMS.txt` (282 항목, `sha256sum -c` 전건 일치) |
 
 ## 4. 런타임 의존성 (고정)
 
@@ -94,7 +94,7 @@ python3 scripts/build_rc_package.py \
 
 | 항목 | 결과 |
 | --- | --- |
-| 패키지 무결성 (`sha256sum -c`) | 282/282 PASS |
+| 패키지 무결성 (`sha256sum -c`) | 282/282 항목 PASS |
 | 폐쇄망 설치 (no-index) | PASS — 설치 로그 내 인덱스 조회 0건 |
 | 기동 (`start.sh`) | PASS — `/api/v1/health` `status=ok` |
 | 핵심 흐름 (데이터·회귀·예측·적응) | **17/17 PASS** |

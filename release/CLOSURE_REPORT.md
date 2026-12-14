@@ -66,7 +66,7 @@ bash scripts/rc/verify_offline.sh \
   /workspace/artifacts/adop0003-r1.0-rc/evidence-final 8021
 ```
 
-1. **클린 디렉터리 전개** — 새 디렉터리에 아카이브 해제 → `sha256sum -c SHA256SUMS.txt`(282 파일).
+1. **클린 디렉터리 전개** — 새 디렉터리에 아카이브 해제 → `sha256sum -c SHA256SUMS.txt`(282 항목, 패키지 283 파일).
 2. **오프라인 설치** — `install.sh`가 `env/` venv를 만들고 `pip install --no-index --find-links
    wheels -r requirements.lock.txt`만 수행. `PIP_NO_INDEX=1`, 인덱스 URL은 죽은 주소로 고정.
    설치 파이썬 프로세스에는 **네트워크 가드**(`rc/netguard/sitecustomize.py`)가 걸려 있어

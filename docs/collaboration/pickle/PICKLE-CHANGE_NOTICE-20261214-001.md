@@ -21,7 +21,7 @@
 | --- | --- |
 | ACK 등록 | `PICKLE-ACK-20261214-001` (`beta` `67584d8`) |
 | 제품 후보 고정 | `20e96fc…` — 패키지 `app/`이 `git archive 20e96fc`와 바이트 동일(239 파일) |
-| 오프라인 패키지 | 76.2 MiB, SHA-256 `412c67…e870`, 282 파일 |
+| 오프라인 패키지 | 76.2 MiB, SHA-256 `412c67…e870`, 283 파일 |
 | User Manual | `release/USER_MANUAL.md` (패키지 내 동일) |
 | Release 산출물 | Manifest · SHA-256 목록 · Closure Report · UAT 안내서 (`release/`) |
 | 폐쇄망 설치 | PASS — `pip --no-index`, 인덱스 조회 0건 |
@@ -81,7 +81,7 @@ scikit-learn 1.10.0 · openpyxl 3.1.5 · python-multipart 0.0.32.
 
 ### 5.1 방법
 
-1. 아카이브를 **새 클린 디렉터리**에 풀고 `sha256sum -c SHA256SUMS.txt`(282 파일) 확인.
+1. 아카이브를 **새 클린 디렉터리**에 풀고 `sha256sum -c SHA256SUMS.txt`(282 항목) 확인.
 2. `install.sh`: `env/` venv 생성 후 `pip install --no-index --find-links wheels`만 수행.
    `PIP_NO_INDEX=1`, 인덱스 URL은 죽은 주소로 고정, 설치 파이썬에는 비루프백 connect/DNS를
    거부하는 네트워크 가드 적용.
