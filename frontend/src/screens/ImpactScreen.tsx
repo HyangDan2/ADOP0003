@@ -24,6 +24,7 @@ import { downloadText } from '../lib/files';
 import { toCsv } from '../lib/delimited';
 import { xlsxBlob } from '../lib/xlsx';
 import { displayFactorValue } from '../lib/worksheet';
+import { isPredictableStatus, predictableStatusNote } from '../lib/modelStatus';
 
 const DELTA_EPSILON = 1e-9;
 
@@ -103,12 +104,22 @@ export function ImpactScreen({ onNavigate }: { onNavigate: (section: 'model') =>
 
   useEffect(() => {
     if (!models.data || models.data.items.length === 0) return;
-    const items = models.data.items;
+    // Before/After are both *predictions*, so both ends have to be versions the engine
+    // still predicts with (WO-R11-0003 refuses ARCHIVED/REJECTED with 409). The previous
+    // operating model is usually ARCHIVED after a promotion, so the default pair is the
+    // current ACTIVE model against the newest CANDIDATE/VALIDATED one.
+    const items = models.data.items.filter((model) => isPredictableStatus(model.status));
+    if (items.length === 0) return;
     const active = items.find((model) => model.status === 'ACTIVE');
-    const archived = items.find((model) => model.status === 'ARCHIVED');
     const candidate = items.find((model) => model.status === 'CANDIDATE' || model.status === 'VALIDATED');
-    setBaseId((current) => current || archived?.model_version_id || active?.model_version_id || items[0]?.model_version_id || '');
-    setCompareId((current) => current || candidate?.model_version_id || active?.model_version_id || '');
+    const base = active ?? items[0];
+    const compare = candidate ?? items.find((model) => model.model_version_id !== base.model_version_id) ?? base;
+    setBaseId((current) =>
+      items.some((model) => model.model_version_id === current) ? current : base.model_version_id,
+    );
+    setCompareId((current) =>
+      items.some((model) => model.model_version_id === current) ? current : compare.model_version_id,
+    );
   }, [models.data]);
 
   useEffect(() => {
@@ -137,6 +148,14 @@ export function ImpactScreen({ onNavigate }: { onNavigate: (section: 'model') =>
 
   const runAnalysis = async () => {
     if (!detail || !combinations.data || !baseId || !compareId || !responseId) return;
+    const baseStatus = models.data?.items.find((model) => model.model_version_id === baseId)?.status;
+    const compareStatus = models.data?.items.find((model) => model.model_version_id === compareId)?.status;
+    if (!isPredictableStatus(baseStatus) || !isPredictableStatus(compareStatus)) {
+      const note = predictableStatusNote(!isPredictableStatus(baseStatus) ? baseStatus : compareStatus);
+      setError(note);
+      toast.push(note, 'warn');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -317,6 +336,23 @@ export function ImpactScreen({ onNavigate }: { onNavigate: (section: 'model') =>
     );
   }
 
+  const predictableModels = models.data.items.filter((model: ModelVersionFull) =>
+    isPredictableStatus(model.status),
+  );
+  if (predictableModels.length < 2) {
+    return (
+      <Empty
+        title="비교할 예측 가능 모델이 부족합니다"
+        description="영향 분석은 두 모델 버전의 예측을 비교합니다. 보관(ARCHIVED)·반려(REJECTED) 버전은 예측할 수 없으므로, 후보 또는 운영 모델을 두 개 이상 준비하세요."
+        action={
+          <Button tone="primary" onClick={() => onNavigate('model')}>
+            모델 스튜디오로
+          </Button>
+        }
+      />
+    );
+  }
+
   const exportRows = filteredEntries.map((entry) => [
     entry.combinationId,
     ...factors.map((factor) => entry.labels[factor.factor_id] ?? ''),
@@ -392,7 +428,7 @@ export function ImpactScreen({ onNavigate }: { onNavigate: (section: 'model') =>
     toast.push('영향 분석 XLSX를 내려받았습니다.', 'ok');
   };
 
-  const modelOptions = models.data.items.map((model: ModelVersionFull) => ({
+  const modelOptions = predictableModels.map((model: ModelVersionFull) => ({
     value: model.model_version_id,
     label: `${model.version_label} · ${model.status} · ${model.algorithm}`,
   }));

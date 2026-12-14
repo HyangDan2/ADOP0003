@@ -935,7 +935,7 @@ class RegressionEngine:
     # ------------------------------------------------------------------
     def predict(self, model_version_id: str, payload: PredictRequest) -> PredictionRecord:
         model = self._model(model_version_id)
-        index = self._combination_index(model.project_id) if payload.combination_id else {}
+        index = self._single_combination_index(model, payload.combination_id)
         record, _adjustments = self._predict_one(model, payload, index)
         return record
 
@@ -957,15 +957,14 @@ class RegressionEngine:
         """Batch prediction for every valid combination of the project design (R04)."""
 
         model = self._model(model_version_id)
-        bundle = self.source.load(model.project_id)
+        index = self._combination_index(model.project_id)
         combinations = [
             combo
-            for combo in bundle.combinations
+            for combo in index.values()
             if include_excluded or combo.exclusion_status.value == "included"
         ]
         batch_id = f"batch_{new_id('prd')[-12:]}"
         records: list[PredictionRecord] = []
-        index = bundle.combination_by_id
         for combo in combinations:
             request = PredictRequest(combination_id=combo.combination_id)
             record, _adjustments = self._predict_one(model, request, index, batch_id=batch_id)
@@ -1007,8 +1006,33 @@ class RegressionEngine:
         )
 
     def _combination_index(self, project_id: str) -> dict[str, Any]:
-        bundle = self.source.load(project_id)
-        return bundle.combination_by_id
+        """Design index only — no measurement rows (batch prediction path)."""
+
+        reader = getattr(self.source, "load_combinations", None)
+        if callable(reader):
+            return reader(project_id)
+        return self.source.load(project_id).combination_by_id
+
+    def _single_combination_index(
+        self, model: ModelVersion, combination_id: str | None
+    ) -> dict[str, Any]:
+        """Resolve the one formulation a single-row request names.
+
+        The 100k-measurement workload made this the prediction bottleneck: looking the
+        formulation up through a full dataset load cost seconds per request. Only the
+        named combination is read now; a source that cannot answer point lookups falls
+        back to the full index.
+        """
+
+        if not combination_id:
+            return {}
+        lookup = getattr(self.source, "load_combination", None)
+        if not callable(lookup):
+            return self._combination_index(model.project_id)
+        combination = lookup(model.project_id, combination_id)
+        if combination is None:
+            return {}
+        return {combination.combination_id: combination}
 
     def _predict_one(
         self,

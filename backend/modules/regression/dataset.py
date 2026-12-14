@@ -31,6 +31,7 @@ from backend.core.contracts.entities import (
 )
 from backend.core.contracts.enums import DataValueType, ExclusionStatus
 from backend.core.contracts.errors import (
+    AMREError,
     ArtifactUnavailableError,
     SnapshotMismatchError,
     ValidationError,
@@ -87,9 +88,20 @@ class DatasetBundle:
 
 
 class DatasetSource(Protocol):
-    """The only dataset seam the regression engine depends on."""
+    """The only dataset seam the regression engine depends on.
+
+    ``load`` is the full training view. Prediction needs far less: one formulation's
+    factor values (``load_combination``) or the design index without any measurement
+    rows (``load_combinations``). Those two exist so a single-row prediction never has
+    to pull a 100k-measurement dataset through the WO-0001 page API (Gate B, WO-R11-0003
+    §4.2: request-time full load made p95 5.99 s at the 100k workload).
+    """
 
     def load(self, project_id: str, snapshot_id: str | None = None) -> DatasetBundle: ...
+
+    def load_combination(self, project_id: str, combination_id: str) -> Combination | None: ...
+
+    def load_combinations(self, project_id: str) -> dict[str, Combination]: ...
 
 
 # ---------------------------------------------------------------------------
@@ -109,6 +121,25 @@ class StaticDatasetSource:
 
     def register(self, bundle: DatasetBundle) -> None:
         self._bundles[(bundle.project_id, bundle.snapshot_id)] = bundle
+
+    def load_combination(self, project_id: str, combination_id: str) -> Combination | None:
+        for bundle in self._bundles.values():
+            combination = bundle.combination_by_id.get(combination_id)
+            if combination is not None:
+                return combination
+        return None
+
+    def load_combinations(self, project_id: str) -> dict[str, Combination]:
+        bundle = self._bundles.get((project_id, None))
+        if bundle is None:
+            candidates = [
+                item for (pid, _snap), item in self._bundles.items() if pid == project_id
+            ]
+            if len(candidates) == 1:
+                bundle = candidates[0]
+        if bundle is None:
+            return {}
+        return dict(bundle.combination_by_id)
 
     def load(self, project_id: str, snapshot_id: str | None = None) -> DatasetBundle:
         bundle = self._bundles.get((project_id, snapshot_id))
@@ -166,6 +197,31 @@ class DataEngineDatasetSource:
             )
         bundle = self._bundle_from_document(project_id, document)
         return bundle.with_snapshot(snapshot)
+
+    # -- prediction-only views (no measurement rows) ----------------------
+    def load_combination(self, project_id: str, combination_id: str) -> Combination | None:
+        """One formulation, read by its id — the single-row prediction path.
+
+        The project is not filtered here: the engine keeps its own check so a
+        combination of another project still fails as a validation error, exactly as
+        it did when the whole dataset was loaded.
+        """
+
+        try:
+            return self.data.get_combination(combination_id)
+        except AMREError:
+            return None
+
+    def load_combinations(self, project_id: str) -> dict[str, Combination]:
+        """The design index (combinations only), for batch prediction."""
+
+        combos = self._collect(
+            lambda offset: self.data.query_combinations(
+                project_id,
+                CombinationQuery(limit=COMBINATION_PAGE_LIMIT, offset=offset),
+            )
+        )
+        return {combo.combination_id: combo for combo in combos}
 
     # -- live data --------------------------------------------------------
     def _live(self, project_id: str) -> DatasetBundle:

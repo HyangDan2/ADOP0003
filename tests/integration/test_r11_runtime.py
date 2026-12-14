@@ -173,18 +173,46 @@ class TestIdempotentUpdateRequests:
     def test_request_parameters_are_recorded_on_the_job(self, api) -> None:
         client, _app = api
         made = _adaptive_project(client)
+        # A strategy only accepts the parameters it actually applies (WO-R11-0001
+        # rejects a foreign parameter instead of silently ignoring it), so this asks
+        # for the two strategies whose parameters it then checks.
         created = client.post(
             f"{API}/projects/{made['project_id']}/update-jobs",
-            json=_update_payload(forgetting_factor=0.99, window_size=12, learning_rate=0.01),
+            json=_update_payload(
+                strategy="forgetting_sgd", forgetting_factor=0.99, learning_rate=0.01
+            ),
         )
         assert created.status_code == 201, created.text
         job = created.json()
         assert job["forgetting_factor"] == 0.99
-        assert job["window_size"] == 12
         assert job["learning_rate"] == 0.01
+        assert job["window_size"] is None
         fetched = client.get(f"{API}/update-jobs/{job['job_id']}").json()
         assert fetched["idempotency_key"] == KEY
         assert fetched["forgetting_factor"] == 0.99
+
+    def test_window_parameter_is_recorded_for_the_windowed_strategy(self, api) -> None:
+        client, _app = api
+        made = _adaptive_project(client)
+        created = client.post(
+            f"{API}/projects/{made['project_id']}/update-jobs",
+            json=_update_payload(strategy="windowed", window_size=12),
+        )
+        assert created.status_code == 201, created.text
+        job = created.json()
+        assert job["window_size"] == 12
+        assert job["forgetting_factor"] is None
+        assert job["learning_rate"] is None
+
+    def test_a_parameter_of_another_strategy_is_rejected(self, api) -> None:
+        client, _app = api
+        made = _adaptive_project(client)
+        rejected = client.post(
+            f"{API}/projects/{made['project_id']}/update-jobs",
+            json=_update_payload(forgetting_factor=0.99),
+        )
+        assert rejected.status_code == 422
+        assert rejected.json()["code"] == "VALIDATION_ERROR"
 
     def test_a_request_without_a_key_keeps_the_r1_0_behaviour(self, api) -> None:
         client, _app = api

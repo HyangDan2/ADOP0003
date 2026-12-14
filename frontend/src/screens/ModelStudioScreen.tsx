@@ -36,6 +36,7 @@ import {
 import { formatDateTime, formatInteger, formatMetric, formatNumber, formatRate } from '../lib/format';
 import { downloadText } from '../lib/files';
 import { intervalPoints } from '../lib/diagnostics';
+import { isPredictableStatus, predictableStatusNote } from '../lib/modelStatus';
 import { ALGORITHM_OPTIONS, algorithmOption } from '../lib/algorithms';
 import {
   buildDiagnosticsReport,
@@ -172,7 +173,9 @@ export function ModelStudioScreen() {
 
   const fitPairs = useData(
     async () => {
-      if (!selectedId || !responseId) return null;
+      // A REJECTED/ARCHIVED version stays inspectable but cannot predict (409 from the
+      // engine), so the diagnostic scatter is not requested for it at all.
+      if (!selectedId || !responseId || !isPredictableStatus(selected?.status)) return null;
       const actual = await loadActualMeasurements(projectId, responseId);
       const actualByCombination = new Map(
         actual
@@ -334,6 +337,10 @@ export function ModelStudioScreen() {
 
   const runIntervals = async () => {
     if (!selectedId || !responseId) return;
+    if (!isPredictableStatus(selected?.status)) {
+      toast.push(predictableStatusNote(selected?.status), 'warn');
+      return;
+    }
     setIntervalBusy(true);
     try {
       const actual = await loadActualMeasurements(projectId, responseId);
@@ -853,6 +860,8 @@ export function ModelStudioScreen() {
           <Loading label="예측을 계산하는 중입니다…" />
         ) : fitPairs.error ? (
           <ErrorBox message={fitPairs.error} />
+        ) : !isPredictableStatus(selected?.status) ? (
+          <ChartEmpty message={predictableStatusNote(selected?.status)} />
         ) : pairs.length === 0 ? (
           <ChartEmpty message="선택 응답의 실측값이 없어 산점도를 그릴 수 없습니다." />
         ) : (
