@@ -19,6 +19,26 @@ from .algorithms import (
     UnidentifiableRegressionError,
     resolve_hyperparameters,
 )
+from .constraints import (
+    ConstraintPolicy,
+    ProjectionOutcome,
+    check_constraints,
+    policy_from_hyperparameters,
+    project_constraints,
+)
+from .diagnostics import (
+    ResponseDiagnostics,
+    build_training_diagnostics,
+    multicollinearity_summary,
+    response_diagnostics,
+)
+from .uncertainty import (
+    INTERVAL_LEVEL,
+    IntervalState,
+    build_interval_state,
+    coverage_rate,
+    interval_state_from_model,
+)
 from .analysis import (
     CoefficientAnalysis,
     FactorImpactReport,
@@ -69,6 +89,20 @@ __all__ = [
     "LinearSolution",
     "UnidentifiableRegressionError",
     "resolve_hyperparameters",
+    "ConstraintPolicy",
+    "ProjectionOutcome",
+    "check_constraints",
+    "policy_from_hyperparameters",
+    "project_constraints",
+    "ResponseDiagnostics",
+    "build_training_diagnostics",
+    "multicollinearity_summary",
+    "response_diagnostics",
+    "INTERVAL_LEVEL",
+    "IntervalState",
+    "build_interval_state",
+    "coverage_rate",
+    "interval_state_from_model",
     "DegreeComparisonOutcome",
     "compare_degrees",
     "CoefficientAnalysis",

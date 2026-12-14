@@ -22,6 +22,19 @@ Pipeline of :meth:`fit_model`:
 Prediction replays the recorded preprocessing exactly (``FittedPreprocessor`` is
 rebuilt from the model record), reports out-of-domain extrapolation and every
 constraint violation, and writes only ``PredictionRecord`` entries — never ACTUAL data.
+
+R1.1 (``ADOP0003-CO-0003`` WO-R11-0002) adds the numerical-reliability layer without
+changing any R1.0 behaviour under the default settings:
+
+* constraint *enforcement* is opt-in per model (``constraints`` hyperparameters) and every
+  change is audited in ``PredictionRecord.constraint_applied``; the default policy still
+  only reports violations;
+* every prediction may carry a prediction interval (new observation) and a confidence
+  interval (mean response) at one ``interval_level``, built from the training rows only;
+* the model record exposes VIF, condition number, residual/outlier diagnostics and the
+  interval parameters through ``training_diagnostics``, and raw-scale coefficients
+  through ``ModelCoefficients.raw_terms``;
+* ``huber`` (IRLS robust regression) joins OLS/Ridge/Lasso as a linear algorithm.
 """
 
 from __future__ import annotations
@@ -83,7 +96,6 @@ from backend.core.contracts.ids import new_id
 from backend.core.contracts.protocols import DataEngineProtocol
 
 from .algorithms import (
-    constraint_policy,
     resolve_algorithm,
     resolve_hyperparameters,
 )
@@ -102,8 +114,17 @@ from .analysis import (
 from .artifacts import ArtifactStore, build_artifact, restore_model
 from .constraints import (
     Adjustment,
-    apply_sum_100_correction,
+    ConstraintPolicy,
     check_constraints,
+    policy_from_hyperparameters,
+    project_constraints,
+)
+from .diagnostics import (
+    ResponseDiagnostics,
+    build_training_diagnostics,
+    leverage_diagonal,
+    multicollinearity_summary,
+    response_diagnostics as residual_response_diagnostics,
 )
 from .dataset import (
     DataEngineDatasetSource,
@@ -126,8 +147,16 @@ from .features import (
 from .fitting import FitResult, fit_on_rows
 from .metrics import macro, metric_set
 from .splitting import GroupSplit, group_holdout, group_kfold, split_signature
+from .uncertainty import (
+    INTERVAL_LEVEL,
+    IntervalState,
+    build_interval_state,
+    coverage_rate,
+    interval_state_from_model,
+    intervals_for_rows,
+)
 
-ENGINE_VERSION = "amre-regression-engine/1.0"
+ENGINE_VERSION = "amre-regression-engine/1.1"
 PREDICTABLE_STATUSES = {
     ModelLifecycleStatus.CANDIDATE,
     ModelLifecycleStatus.VALIDATED,
@@ -285,6 +314,8 @@ class RegressionEngine:
             warnings=warnings,
         )
 
+        policy = policy_from_hyperparameters(hyperparameters)
+        interval_state = build_interval_state(final_fit, response_ids, level=INTERVAL_LEVEL)
         holdout = self._holdout_evaluation(
             layout=layout,
             rows=list(final_fit.rows),
@@ -293,6 +324,9 @@ class RegressionEngine:
             algorithm=algorithm,
             hyperparameters=hyperparameters,
             warnings=warnings,
+            policy=policy,
+            entries=model_response_schema(responses),
+            interval_state=interval_state,
         )
         metrics, metric_sets, holdout_detail = holdout
         folds, cv_r2, cv_rmse, cv_detail = self._cross_validation(
@@ -367,6 +401,49 @@ class RegressionEngine:
             }
 
         model_id = new_id("mdl")
+        raw_terms = _raw_terms(final_fit)
+        leverage = leverage_diagonal(
+            np.asarray(final_fit.design, dtype=float), interval_state.gram_inverse
+        )
+        combination_ids = [row.combination_id for row in final_fit.rows]
+        residual_report: dict[str, ResponseDiagnostics] = {}
+        fitted_matrix = np.asarray(final_fit.design, dtype=float)
+        for response_id, solution in final_fit.solutions.items():
+            actual = np.asarray(
+                [row.values[response_id] for row in final_fit.rows], dtype=float
+            )
+            predicted = fitted_matrix @ solution.coefficients + float(solution.intercept)
+            parameters = interval_state.per_response.get(response_id)
+            residual_report[response_id] = residual_response_diagnostics(
+                response_id=response_id,
+                combination_ids=combination_ids,
+                residual=actual - predicted,
+                leverage=leverage,
+                sigma=parameters.sigma if parameters else 0.0,
+                degrees_of_freedom=(
+                    parameters.degrees_of_freedom if parameters else 0
+                ),
+                predictors=len(final_fit.preprocessor.columns),
+                rows=len(final_fit.rows),
+            )
+        multicollinearity = multicollinearity_summary(
+            columns=final_fit.preprocessor.columns,
+            vif=next(iter(final_fit.solutions.values())).vif
+            if final_fit.solutions
+            else {},
+            condition_number=max(
+                (solution.condition_number for solution in final_fit.solutions.values()),
+                default=0.0,
+            ),
+            rank=next(iter(final_fit.solutions.values())).rank
+            if final_fit.solutions
+            else 0,
+            complete_collinearity=any(
+                not math.isfinite(value)
+                for solution in final_fit.solutions.values()
+                for value in solution.vif.values()
+            ),
+        )
         diagnostics = self._diagnostics_document(
             project_id=project_id,
             model_id=model_id,
@@ -384,6 +461,28 @@ class RegressionEngine:
             warnings=warnings,
             response_diagnostics=response_diagnostics,
             snapshot_id=snapshot_id,
+            interval_state=interval_state,
+            residuals=residual_report,
+            multicollinearity=multicollinearity,
+            policy=policy,
+        )
+        training_document = build_training_diagnostics(
+            algorithm=algorithm.value,
+            hyperparameters=hyperparameters,
+            n_train=len(final_fit.rows),
+            predictors=len(final_fit.preprocessor.columns),
+            degree=int(final_config.polynomial_degree),
+            include_interactions=bool(final_config.include_interactions),
+            multicollinearity=multicollinearity,
+            residuals=residual_report,
+            uncertainty=interval_state.summary_document(),
+            constraints=policy.as_dict(),
+            adjusted_r2_macro=(
+                metrics.adjusted_r2_macro if metrics is not None else None
+            ),
+            raw_terms_count=len(raw_terms) if raw_terms is not None else None,
+            computed_at=now.isoformat(),
+            notes=warnings,
         )
         model = ModelVersion(
             model_version_id=model_id,
@@ -395,24 +494,16 @@ class RegressionEngine:
             algorithm=algorithm,
             hyperparameters=hyperparameters,
             feature_schema=list(final_fit.layout.entries),
-            response_schema=[
-                ResponseSchemaEntry(
-                    response_id=response.response_id,
-                    name=response.name,
-                    display_name=response.display_name,
-                    unit=response.unit,
-                    constraint_type=response.constraint_type,
-                    min_value=response.min_value,
-                    max_value=response.max_value,
-                    group_id=response.group_id,
-                )
-                for response in responses
-            ],
+            response_schema=model_response_schema(responses),
             preprocessing_config=final_config,
             degree_comparison=comparison,
+            training_diagnostics=training_document,
             feature_stats=list(final_fit.preprocessor.stats),
             coefficients=ModelCoefficients(
-                intercept=intercepts, terms=terms, computed_at=now
+                intercept=intercepts,
+                terms=terms,
+                raw_terms=raw_terms,
+                computed_at=now,
             ),
             evaluation_metrics=metrics,
             artifact_path=None,
@@ -469,11 +560,14 @@ class RegressionEngine:
         algorithm: AlgorithmName,
         hyperparameters: Mapping[str, Any],
         warnings: list[str],
+        policy: ConstraintPolicy | None = None,
+        entries: Sequence[ResponseSchemaEntry] | None = None,
+        interval_state: IntervalState | None = None,
     ) -> tuple[EvaluationMetrics | None, dict[str, Any], dict[str, Any]]:
-        train_rows = [row for row in rows if row.combination_id in set(split.train_ids)]
-        validation_rows = [
-            row for row in rows if row.combination_id in set(split.validation_ids)
-        ]
+        train_ids = set(split.train_ids)
+        validation_ids = set(split.validation_ids)
+        train_rows = [row for row in rows if row.combination_id in train_ids]
+        validation_rows = [row for row in rows if row.combination_id in validation_ids]
         detail: dict[str, Any] = {
             "basis": "grouped holdout by combination_id",
             "preprocessing": "fitted on train formulations only, applied to validation",
@@ -503,6 +597,87 @@ class RegressionEngine:
             warnings.append(f"홀드아웃 검증을 계산할 수 없다: {detail['reason']}")
             return None, {}, detail
 
+        # Constraint-aware scoring: the model is judged on the values it would deliver.
+        chosen_policy = policy or ConstraintPolicy()
+        scored = {response_id: np.asarray(predictions[response_id], dtype=float) for response_id in response_ids}
+        violated_rows = 0
+        if chosen_policy.enforces and entries:
+            projected = {response_id: np.array(scored[response_id], copy=True) for response_id in response_ids}
+            for row_index in range(len(validation_rows)):
+                predicted_row = {
+                    response_id: float(scored[response_id][row_index])
+                    for response_id in response_ids
+                }
+                outcome = project_constraints(entries, predicted_row, chosen_policy)
+                for response_id in response_ids:
+                    projected[response_id][row_index] = float(
+                        outcome.values.get(response_id, predicted_row[response_id])
+                    )
+                if entries and check_constraints(entries, outcome.values):
+                    violated_rows += 1
+            scored = projected
+            detail["constraint_enforcement"] = chosen_policy.as_dict()
+        elif entries:
+            for row_index in range(len(validation_rows)):
+                predicted_row = {
+                    response_id: float(scored[response_id][row_index])
+                    for response_id in response_ids
+                }
+                if check_constraints(entries, predicted_row):
+                    violated_rows += 1
+        if entries is not None:
+            detail["constraint_violation_rate"] = (
+                violated_rows / len(validation_rows) if validation_rows else None
+            )
+            detail["constraint_violations_counted_after_enforcement"] = True
+
+        coverage: dict[str, Any] = {}
+        if interval_state is not None and interval_state.available:
+            interval_values = intervals_for_rows(
+                interval_state,
+                fit.preprocessor,
+                [row.factor_values for row in validation_rows],
+                response_ids,
+                scored,
+            )
+            total_covered = 0
+            total_scored = 0
+            for response_id in response_ids:
+                lows = interval_values["prediction_interval_lower"].get(response_id)
+                highs = interval_values["prediction_interval_upper"].get(response_id)
+                if lows is None or highs is None:
+                    continue
+                actual = [row.values[response_id] for row in validation_rows]
+                rate = coverage_rate(list(zip(lows, highs)), actual)
+                if rate is None:
+                    continue
+                coverage[response_id] = rate
+                total_covered += sum(
+                    1
+                    for low, high, value in zip(lows, highs, actual)
+                    if low <= float(value) <= high
+                )
+                total_scored += len(actual)
+            detail["interval_coverage"] = dict(coverage)
+            detail["interval_level"] = interval_state.level
+            detail["interval_coverage_pooled"] = (
+                total_covered / total_scored if total_scored else None
+            )
+            # The coverage is measured on the values the model delivers. With a
+            # constraint policy that changes values, those values are a transformed
+            # version of the linear prediction, so the number describes the delivered
+            # product (and its distortion), not the raw linear interval.
+            detail["interval_coverage_basis"] = (
+                "delivered (constraint-projected) predictions"
+                if chosen_policy.enforces
+                else "linear predictions (identical to delivered values)"
+            )
+            if chosen_policy.enforces:
+                warnings.append(
+                    "제약 강제 정책이 설정된 모델이다 — 구간 커버리지는 강제 후 전달값 기준이며, "
+                    "비선형 투영으로 인한 왜곡을 포함한다"
+                )
+
         response_metrics: dict[str, ResponseMetrics] = {}
         metric_sets: dict[str, Any] = {}
         for response_id in response_ids:
@@ -510,7 +685,7 @@ class RegressionEngine:
             scores = metric_set(
                 response_id,
                 actual,
-                predictions[response_id],
+                scored[response_id],
                 n_train=len(fit.rows),
                 n_test=len(validation_rows),
                 predictors=fit.predictors,
@@ -532,7 +707,12 @@ class RegressionEngine:
         metrics = EvaluationMetrics(
             response_metrics=response_metrics,
             r2_macro=float(np.mean(r2_values)) if r2_values else None,
+            adjusted_r2_macro=_macro_adjusted(metric_sets),
             rmse_macro=macro(metric_sets, MetricName.RMSE),
+            constraint_violation_rate=(
+                violated_rows / len(validation_rows) if entries is not None else None
+            ),
+            interval_coverage=detail.get("interval_coverage_pooled"),
             evaluated_at=utcnow(),
             snapshot_id=None,
         )
@@ -564,10 +744,10 @@ class RegressionEngine:
         rmse_values: list[float] = []
         fold_formulations: list[dict[str, Any]] = []
         for index, split in enumerate(splits):
-            train_rows = [row for row in rows if row.combination_id in set(split.train_ids)]
-            validation_rows = [
-                row for row in rows if row.combination_id in set(split.validation_ids)
-            ]
+            train_ids = set(split.train_ids)
+            validation_ids = set(split.validation_ids)
+            train_rows = [row for row in rows if row.combination_id in train_ids]
+            validation_rows = [row for row in rows if row.combination_id in validation_ids]
             try:
                 fit = fit_on_rows(
                     layout,
@@ -691,6 +871,15 @@ class RegressionEngine:
                 "fit_on": "all eligible formulations",
                 "evaluation_preprocessing": "train split only",
             },
+            "constraints": kwargs["policy"].as_dict(),
+            "multicollinearity_detail": dict(kwargs["multicollinearity"]),
+            "residual_diagnostics": {
+                response_id: report.as_dict()
+                for response_id, report in kwargs["residuals"].items()
+            },
+            # Exact leverage geometry for prediction intervals (artifact only: the
+            # inverse is too large for the model's wire record).
+            "uncertainty": kwargs["interval_state"].document(),
         }
 
     # ------------------------------------------------------------------
@@ -863,19 +1052,19 @@ class RegressionEngine:
             raise ValidationError(f"model does not predict responses: {sorted(unknown)}")
 
         raw_values = model_predictions(model, preprocessor, factor_values)
-        delivered = {response_id: raw_values[response_id] for response_id in wanted}
-        warnings = self._out_of_domain(model, factor_values, preprocessor)
-        adjustments: tuple[Adjustment, ...] = ()
-        if constraint_policy(model.hyperparameters) == "proportional":
-            adjusted, adjustment_list = apply_sum_100_correction(
-                model.response_schema, delivered
-            )
-            delivered = {
-                response_id: adjusted.get(response_id, value)
-                for response_id, value in delivered.items()
-            }
-            adjustments = tuple(adjustment_list)
+        points = {response_id: raw_values[response_id] for response_id in wanted}
+        out_of_domain = self._out_of_domain(model, factor_values, preprocessor)
+        policy = policy_from_hyperparameters(model.hyperparameters)
+        outcome = project_constraints(model.response_schema, points, policy)
+        delivered = {
+            response_id: float(outcome.values.get(response_id, value))
+            for response_id, value in points.items()
+        }
+        adjustments = tuple(outcome.adjustments)
         violations = check_constraints(model.response_schema, delivered)
+        intervals = self._prediction_intervals(
+            model, preprocessor, factor_values, delivered, wanted
+        )
 
         record = PredictionRecord(
             prediction_id=new_id("prd"),
@@ -884,9 +1073,11 @@ class RegressionEngine:
             snapshot_id=model.snapshot_id,
             combination_id=payload.combination_id if payload else None,
             input_values=dict(factor_values),
-            predicted_values={key: float(value) for key, value in delivered.items()},
-            out_of_domain_warning=warnings,
+            predicted_values=delivered,
+            out_of_domain_warning=out_of_domain,
             constraint_violation=violations,
+            constraint_applied=dict(outcome.applied) or None,
+            **intervals,
             predicted_at=utcnow(),
             batch_id=batch_id,
         )
@@ -894,6 +1085,54 @@ class RegressionEngine:
             self._predictions[record.prediction_id] = record
             self._prediction_adjustments[record.prediction_id] = adjustments
         return record, adjustments
+
+    def _interval_state(self, model: ModelVersion) -> IntervalState | None:
+        """Interval state from this process (exact) or from the model record (compact)."""
+
+        with self._lock:
+            document = self._diagnostics.get(model.model_version_id)
+        uncertainty = document.get("uncertainty") if isinstance(document, Mapping) else None
+        return interval_state_from_model(model, uncertainty)
+
+    def _prediction_intervals(
+        self,
+        model: ModelVersion,
+        preprocessor: FittedPreprocessor,
+        factor_values: Mapping[str, Any],
+        delivered: Mapping[str, float],
+        wanted: Sequence[str],
+    ) -> dict[str, Any]:
+        """Prediction and confidence intervals for one input (empty when unavailable)."""
+
+        state = self._interval_state(model)
+        if state is None or not state.available:
+            return {}
+        design_row = preprocessor.transform_one(factor_values)
+        pi_lower: dict[str, float] = {}
+        pi_upper: dict[str, float] = {}
+        ci_lower: dict[str, float] = {}
+        ci_upper: dict[str, float] = {}
+        for response_id in wanted:
+            point = float(delivered[response_id])
+            bounds = state.bounds(response_id, point, design_row)
+            if bounds is None:
+                continue
+            pi_low, pi_high, ci_low, ci_high = bounds
+            # Constraint enforcement can move the point; the interval is shifted so it
+            # still contains the delivered value (the unconstrained width is kept).
+            pi_lower[response_id] = min(float(pi_low), point)
+            pi_upper[response_id] = max(float(pi_high), point)
+            ci_lower[response_id] = min(float(ci_low), point)
+            ci_upper[response_id] = max(float(ci_high), point)
+        if not pi_lower:
+            return {}
+        return {
+            "prediction_interval_lower": pi_lower,
+            "prediction_interval_upper": pi_upper,
+            "confidence_interval_lower": ci_lower,
+            "confidence_interval_upper": ci_upper,
+            "interval_level": float(state.level),
+        }
 
     def _out_of_domain(
         self,
@@ -977,22 +1216,66 @@ class RegressionEngine:
         metric_sets: dict[str, Any] = {}
         out_of_domain = 0
         violations = 0
+        policy = policy_from_hyperparameters(model.hyperparameters)
+        delivered_matrix = {
+            response_id: np.asarray(predictions[response_id], dtype=float)
+            for response_id in response_ids
+        }
+        if policy.enforces:
+            delivered_matrix = {
+                response_id: np.array(delivered_matrix[response_id], copy=True)
+                for response_id in response_ids
+            }
         for row_index, row in enumerate(rows):
             warning = self._out_of_domain(model, row.factor_values, preprocessor)
             if warning is not None:
                 out_of_domain += 1
-            predicted = {
-                response_id: float(predictions[response_id][row_index])
+            points = {
+                response_id: float(delivered_matrix[response_id][row_index])
                 for response_id in response_ids
             }
-            if check_constraints(model.response_schema, predicted):
+            if policy.enforces:
+                outcome = project_constraints(model.response_schema, points, policy)
+                for response_id in response_ids:
+                    delivered_matrix[response_id][row_index] = float(
+                        outcome.values.get(response_id, points[response_id])
+                    )
+                points = {
+                    response_id: float(delivered_matrix[response_id][row_index])
+                    for response_id in response_ids
+                }
+            if check_constraints(model.response_schema, points):
                 violations += 1
+        coverage_value: float | None = None
+        state = self._interval_state(model)
+        if state is not None and state.available:
+            interval_values = intervals_for_rows(
+                state,
+                preprocessor,
+                [row.factor_values for row in rows],
+                response_ids,
+                delivered_matrix,
+            )
+            covered = 0
+            scored = 0
+            for response_id in response_ids:
+                lows = interval_values["prediction_interval_lower"].get(response_id)
+                highs = interval_values["prediction_interval_upper"].get(response_id)
+                if lows is None or highs is None:
+                    continue
+                for low, high, value in zip(
+                    lows, highs, [row.values[response_id] for row in rows]
+                ):
+                    scored += 1
+                    if float(low) <= float(value) <= float(high):
+                        covered += 1
+            coverage_value = covered / scored if scored else None
         for response_id in response_ids:
             actual = [row.values[response_id] for row in rows]
             scores = metric_set(
                 response_id,
                 actual,
-                predictions[response_id],
+                delivered_matrix[response_id],
                 n_train=len(rows),
                 n_test=len(rows),
                 predictors=len(preprocessor.columns),
@@ -1011,7 +1294,10 @@ class RegressionEngine:
         metrics = EvaluationMetrics(
             response_metrics=response_metrics,
             r2_macro=float(np.mean(r2_values)) if r2_values else None,
+            adjusted_r2_macro=_macro_adjusted(metric_sets),
             rmse_macro=macro(metric_sets, MetricName.RMSE),
+            constraint_violation_rate=violations / len(rows),
+            interval_coverage=coverage_value,
             cv_folds=None,
             cv_r2_mean=None,
             cv_rmse_mean=None,
@@ -1301,6 +1587,75 @@ def _finite(value: float | None) -> float | None:
     if value is None:
         return None
     return float(value) if math.isfinite(float(value)) else None
+
+
+def model_response_schema(responses: Iterable[Any]) -> list[ResponseSchemaEntry]:
+    """Snapshot the response definitions a model is fitted on."""
+
+    return [
+        ResponseSchemaEntry(
+            response_id=response.response_id,
+            name=response.name,
+            display_name=response.display_name,
+            unit=response.unit,
+            constraint_type=response.constraint_type,
+            min_value=response.min_value,
+            max_value=response.max_value,
+            group_id=response.group_id,
+        )
+        for response in responses
+    ]
+
+
+def _raw_terms(fit: FitResult) -> list[dict[str, Any]] | None:
+    """Coefficients on the original factor scale (``raw_terms`` of the model record).
+
+    ``β_raw = β_std / σ_column`` and ``intercept_raw = intercept_std - Σ β_raw·μ``,
+    exactly the inverse of the standardization the fit applied, so replaying the raw
+    terms on raw factor values reproduces the standardized prediction (a contract test
+    pins that identity).
+    """
+
+    stats = {stat.column: stat for stat in fit.preprocessor.stats}
+    standardize = bool(fit.layout.config.standardize)
+    if not fit.solutions:
+        return None
+    raw: list[dict[str, Any]] = []
+    for response_id, solution in fit.solutions.items():
+        standard_errors = (
+            list(solution.std_errors)
+            if solution.std_errors is not None
+            else [None] * len(fit.preprocessor.columns)
+        )
+        offset = 0.0
+        for column, coefficient, std_error in zip(
+            fit.preprocessor.columns, solution.coefficients, standard_errors
+        ):
+            stat = stats.get(column)
+            scale = (
+                stat.std
+                if standardize and stat is not None and abs(stat.std) > 1e-12
+                else 1.0
+            )
+            value = float(coefficient) / scale
+            entry: dict[str, Any] = {
+                "term": column,
+                "response_id": response_id,
+                "coefficient": value,
+            }
+            if std_error is not None:
+                entry["std_error"] = float(std_error) / scale
+            raw.append(entry)
+            if standardize and stat is not None:
+                offset += value * float(stat.mean)
+        raw.append(
+            {
+                "term": "intercept",
+                "response_id": response_id,
+                "coefficient": float(solution.intercept) - offset,
+            }
+        )
+    return raw or None
 
 
 def _direction(signs: Iterable[int] | None) -> str:

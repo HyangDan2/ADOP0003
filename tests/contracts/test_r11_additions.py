@@ -38,9 +38,11 @@ from backend.core.contracts.entities import (
     UpdateJob,
 )
 from backend.core.contracts.enums import AlgorithmName, UpdateStrategy
-from backend.core.contracts.errors import ValidationError as ContractValidationError
 from backend.core.contracts.version import CONTRACT_REVISION, CONTRACT_VERSION
-from backend.modules.regression.algorithms import resolve_hyperparameters
+from backend.modules.regression.algorithms import (
+    UNIMPLEMENTED_ALGORITHMS,
+    resolve_hyperparameters,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC_PATH = ROOT / "docs" / "architecture" / "API_SPEC.json"
@@ -135,16 +137,21 @@ def test_frontend_mirror_follows_the_contract() -> None:
 
 
 def test_contract_algorithm_without_an_implementation_fails_clearly() -> None:
-    """A contract-valid algorithm this build cannot run is a clear 422, never a 500.
+    """A contract-valid algorithm either runs or fails clearly — never internally.
 
-    WO-R11-0002 replaces this guard with a working ``huber`` fit; the requirement that
-    a contract-valid request never reaches an internal error stays.
+    WO-R11-0002 replaced the Gate A placeholder guard with a working ``huber`` fit
+    (re-pin of a Gate A assertion, PO approval §4.2): ``huber`` now resolves to its
+    documented defaults and leaves :data:`UNIMPLEMENTED_ALGORITHMS`. The guard itself
+    stays in ``resolve_hyperparameters`` so a future contract value this build cannot
+    run is still an explicit 422, and the API-level invariant is pinned by
+    :func:`test_api_never_returns_an_internal_error_for_a_contract_algorithm`.
     """
 
-    with pytest.raises(ContractValidationError) as excinfo:
-        resolve_hyperparameters(AlgorithmName.HUBER, None)
-    assert "not implemented" in str(excinfo.value)
-    assert excinfo.value.http_status == 422
+    resolved = resolve_hyperparameters(AlgorithmName.HUBER, None)
+    assert resolved["epsilon"] == pytest.approx(1.345)
+    assert resolved["max_iter"] >= 1
+    assert resolved["constraints"] == {"sum_100_correction": "report"}
+    assert AlgorithmName.HUBER not in UNIMPLEMENTED_ALGORITHMS
 
 
 def test_api_never_returns_an_internal_error_for_a_contract_algorithm(

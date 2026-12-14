@@ -31,6 +31,7 @@ from . import (
     SyntheticResponse,
     build_dataset,
 )
+from .engine import ENGINE_VERSION
 
 PROJECT = "prj_00000000000000000001"
 
@@ -100,6 +101,7 @@ def algorithm_comparison() -> dict[str, Any]:
         ("ols", {}),
         ("ridge", {"alpha": 5.0}),
         ("lasso", {"alpha": 0.05}),
+        ("huber", {}),
     ):
         engine = _engine(dataset)
         started = time.perf_counter()
@@ -254,10 +256,167 @@ def constraint_policy() -> dict[str, Any]:
     return report
 
 
+def robust_comparison() -> dict[str, Any]:
+    """huber vs OLS on clean and 5%-contaminated training data (Gate A criterion #3).
+
+    Three fixed response draws are reported (not cherry-picked): the criterion has to
+    hold on the median, and the spread shows how much the noise realization matters.
+    """
+
+    import numpy as np
+
+    from .algorithms import fit_linear, resolve_hyperparameters
+
+    design_rng = np.random.default_rng(3)
+    rows = 160
+    factors = design_rng.uniform(-1.0, 1.0, size=(rows, 4))
+    columns = np.column_stack([factors, factors[:, 0] ** 2, factors[:, 1] ** 2])
+    truth = factors @ np.array([2.0, -1.5, 0.75, 1.0]) + 4.0
+    order = np.arange(rows)
+    np.random.default_rng(7).shuffle(order)
+
+    def fold_rmse(response: np.ndarray, algorithm: str, contamination: float) -> float:
+        squared: list[float] = []
+        for fold in range(5):
+            validation = np.sort(order[fold::5])
+            train = np.setdiff1d(order, validation)
+            target = response[train].copy()
+            if contamination:
+                bad_rng = np.random.default_rng(99 + fold)
+                count = max(1, int(round(len(train) * contamination)))
+                bad = bad_rng.choice(len(train), size=count, replace=False)
+                target[bad] += (
+                    bad_rng.choice([-1.0, 1.0], size=count)
+                    * bad_rng.uniform(0.6, 1.0, size=count)
+                    * 20.0
+                )
+            means = columns[train].mean(axis=0)
+            stds = columns[train].std(axis=0)
+            stds[stds <= 1e-12] = 1.0
+            design_train = np.column_stack([np.ones(len(train)), (columns[train] - means) / stds])
+            design_validation = np.column_stack(
+                [np.ones(len(validation)), (columns[validation] - means) / stds]
+            )
+            if algorithm == "ols":
+                beta, *_ = np.linalg.lstsq(design_train, target, rcond=None)
+            else:
+                solution = fit_linear(
+                    algorithm,
+                    design_train[:, 1:],
+                    target,
+                    [f"c{index}" for index in range(design_train.shape[1] - 1)],
+                    resolve_hyperparameters(algorithm, None),
+                )
+                beta = np.concatenate(([solution.intercept], solution.coefficients))
+            squared.extend((response[validation] - design_validation @ beta) ** 2)
+        return float(np.sqrt(np.mean(squared)))
+
+    per_seed = []
+    for response_seed in (17, 3, 29):
+        rng = np.random.default_rng(response_seed)
+        response = truth + rng.normal(0.0, 1.0, size=rows)
+        clean = {name: fold_rmse(response, name, 0.0) for name in ("ols", "huber")}
+        contaminated = {name: fold_rmse(response, name, 0.05) for name in ("ols", "huber")}
+        per_seed.append(
+            {
+                "response_seed": response_seed,
+                "clean_rmse": clean,
+                "clean_degradation_percent": (clean["huber"] / clean["ols"] - 1.0) * 100.0,
+                "contaminated_rmse": contaminated,
+                "contaminated_improvement_percent": (
+                    1.0 - contaminated["huber"] / contaminated["ols"]
+                )
+                * 100.0,
+            }
+        )
+    clean_ratios = sorted(item["clean_degradation_percent"] for item in per_seed)
+    improvements = sorted(item["contaminated_improvement_percent"] for item in per_seed)
+    median = len(per_seed) // 2
+    return {
+        "case": (
+            "4 factors + 2 squares, 160 formulations, 5-fold grouped CV, "
+            "5% gross outliers (20 sigma) in training rows only"
+        ),
+        "per_seed": per_seed,
+        "median_clean_degradation_percent": clean_ratios[median],
+        "median_contaminated_improvement_percent": improvements[median],
+        "gate_a": {
+            "clean_degradation_le_1_percent": clean_ratios[median] <= 1.0,
+            "contaminated_improvement_ge_10_percent": improvements[median] >= 10.0,
+        },
+    }
+
+
+def uncertainty_and_constraints() -> dict[str, Any]:
+    """Reported interval level, PI/CI widths and the sum-100 projection accuracy."""
+
+    from backend.core.contracts.dto import PredictRequest
+
+    dataset = build_dataset(
+        factors=[ContinuousFactor("x", 0.0, 10.0, steps=8)],
+        responses=[
+            SyntheticResponse("y", lambda values: 5.0 + 2.0 * values["x"], noise=0.5),
+            SyntheticResponse(
+                "organic",
+                lambda values: 40.0 + 6.0 * values["x"],
+                constraint_type=ConstraintType.SUM_100_GROUP,
+                group_id="cured",
+            ),
+            SyntheticResponse(
+                "inorganic",
+                lambda values: 45.0 - 4.0 * values["x"],
+                constraint_type=ConstraintType.SUM_100_GROUP,
+                group_id="cured",
+            ),
+        ],
+        n_formulations=8,
+    )
+    engine = _engine(dataset)
+    model = engine.fit_model(
+        PROJECT,
+        FitModelRequest(
+            algorithm="ols",
+            response_ids=list(dataset.response_ids.values()),
+            hyperparameters={"constraints": {"sum_100_correction": "bounded"}},
+        ),
+    )
+    record = engine.predict(
+        model.model_version_id, PredictRequest(factor_values={dataset.factor_ids["x"]: 10.0})
+    )
+    group_ids = [dataset.response_ids["organic"], dataset.response_ids["inorganic"]]
+    widths = {}
+    for response_id, point in record.predicted_values.items():
+        widths[response_id] = {
+            "prediction_interval_width": record.prediction_interval_upper[response_id]
+            - record.prediction_interval_lower[response_id],
+            "confidence_interval_width": record.confidence_interval_upper[response_id]
+            - record.confidence_interval_lower[response_id],
+            "contains_point": record.prediction_interval_lower[response_id]
+            <= point
+            <= record.prediction_interval_upper[response_id],
+        }
+    return {
+        "case": "8 formulations, one response + a 2-member sum-100 group, bounded constraint policy",
+        "interval_level": record.interval_level,
+        "widths": widths,
+        "group_sum": sum(record.predicted_values[response_id] for response_id in group_ids),
+        "group_sum_deviation": abs(
+            sum(record.predicted_values[response_id] for response_id in group_ids) - 100.0
+        ),
+        "constraint_applied": record.constraint_applied,
+        "constraint_violations": len(record.constraint_violation),
+        "holdout_interval_coverage_by_response": (
+            engine.get_training_diagnostics(model.model_version_id)["holdout"].get(
+                "interval_coverage"
+            )
+        ),
+    }
+
+
 def main() -> None:
     report = {
-        "engine": "amre-regression-engine/1.0",
-        "algorithm_scope": ["ols", "ridge", "lasso"],
+        "engine": ENGINE_VERSION,
+        "algorithm_scope": ["ols", "ridge", "lasso", "huber"],
         "results": [
             coefficient_recovery(),
             algorithm_comparison(),
@@ -265,6 +424,8 @@ def main() -> None:
             interaction_recovery(),
             collinearity_handling(),
             constraint_policy(),
+            robust_comparison(),
+            uncertainty_and_constraints(),
         ],
     }
     print(json.dumps(report, ensure_ascii=False, indent=2))
