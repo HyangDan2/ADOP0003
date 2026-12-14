@@ -1,0 +1,1288 @@
+{
+  "contract_version": "R1.0",
+  "contract_revision": "R1.1",
+  "synthetic": true,
+  "purpose": "R1.1 가산 계약 형상 픽스처 — 네 스트림이 같은 문서로 파싱을 검증한다. 수치는 derivation 규칙으로 계산한 형상 예시이며 엔진 성능·정확도 증거가 아니다.",
+  "derivation": {
+    "raw_terms": "β_raw = β_std / σ_column, 표준화 해제 절편 = intercept_std - Σ(β_raw·μ_column). term='intercept' 항목이 절편을 담는다.",
+    "prediction_interval": "point ± 1.9599639845·rmse_macro (정규근사, 레버리지 미반영)",
+    "confidence_interval": "point ± 1.9599639845·rmse_macro/√n_train (평균응답 근사)",
+    "group_constraint": "organic_phase·inorganic_phase를 비례 배분으로 합 100에 맞추고 두 번째 값을 100-첫째로 계산",
+    "adjusted_r2_macro": "1-(1-r2)·(n_train-1)/(n_train-p-1)의 응답 평균 (p=feature column 수)",
+    "constraint_violation_rate": "형상 예측 1건의 제약 위반 0/1",
+    "interval_coverage": "측정하지 않음(null)"
+  },
+  "generated_at": "2026-12-01T19:20:00Z",
+  "derived_from": {
+    "model_version_id": "mdl_00000000000000000001",
+    "snapshot_id": "snp_00000000000000000001",
+    "prediction_id": "prd_00000000000000000001"
+  },
+  "models": [
+    {
+      "model_version_id": "mdl_00000000000000000001",
+      "project_id": "prj_00000000000000000001",
+      "version_label": "v1",
+      "status": "ACTIVE",
+      "parent_model_version_id": null,
+      "snapshot_id": "snp_00000000000000000001",
+      "algorithm": "ols",
+      "hyperparameters": {},
+      "feature_schema": [
+        {
+          "factor_id": "fct_00000000000000000001",
+          "name": "resin_ratio",
+          "display_name": "수지 배합비",
+          "factor_type": "continuous",
+          "unit": "wt%",
+          "levels": [],
+          "range": {
+            "min": 30.0,
+            "max": 60.0,
+            "step": 5.0
+          },
+          "columns": [
+            "resin_ratio"
+          ]
+        },
+        {
+          "factor_id": "fct_00000000000000000002",
+          "name": "additive_ratio",
+          "display_name": "첨가제 함량",
+          "factor_type": "continuous",
+          "unit": "phr",
+          "levels": [],
+          "range": {
+            "min": 0.5,
+            "max": 3.0,
+            "step": 0.25
+          },
+          "columns": [
+            "additive_ratio"
+          ]
+        },
+        {
+          "factor_id": "fct_00000000000000000003",
+          "name": "cure_temp",
+          "display_name": "경화 온도",
+          "factor_type": "continuous",
+          "unit": "°C",
+          "levels": [],
+          "range": {
+            "min": 90.0,
+            "max": 150.0,
+            "step": 5.0
+          },
+          "columns": [
+            "cure_temp"
+          ]
+        },
+        {
+          "factor_id": "fct_00000000000000000004",
+          "name": "substrate",
+          "display_name": "기재",
+          "factor_type": "categorical",
+          "unit": null,
+          "levels": [
+            {
+              "level_id": "lvl_00000000000000000001",
+              "factor_id": "fct_00000000000000000004",
+              "label": "PET",
+              "description": "",
+              "order": 0
+            },
+            {
+              "level_id": "lvl_00000000000000000002",
+              "factor_id": "fct_00000000000000000004",
+              "label": "PC",
+              "description": "",
+              "order": 1
+            },
+            {
+              "level_id": "lvl_00000000000000000003",
+              "factor_id": "fct_00000000000000000004",
+              "label": "GLASS",
+              "description": "",
+              "order": 2
+            }
+          ],
+          "range": null,
+          "columns": [
+            "substrate=PET",
+            "substrate=PC",
+            "substrate=GLASS"
+          ]
+        },
+        {
+          "factor_id": "fct_00000000000000000005",
+          "name": "additive_type",
+          "display_name": "첨가제 타입",
+          "factor_type": "categorical",
+          "unit": null,
+          "levels": [
+            {
+              "level_id": "lvl_00000000000000000004",
+              "factor_id": "fct_00000000000000000005",
+              "label": "STD",
+              "description": "",
+              "order": 0
+            },
+            {
+              "level_id": "lvl_00000000000000000005",
+              "factor_id": "fct_00000000000000000005",
+              "label": "LOW_HALO",
+              "description": "",
+              "order": 1
+            },
+            {
+              "level_id": "lvl_00000000000000000006",
+              "factor_id": "fct_00000000000000000005",
+              "label": "HIGH_FLOW",
+              "description": "",
+              "order": 2
+            }
+          ],
+          "range": null,
+          "columns": [
+            "additive_type=STD",
+            "additive_type=LOW_HALO",
+            "additive_type=HIGH_FLOW"
+          ]
+        }
+      ],
+      "response_schema": [
+        {
+          "response_id": "rsp_00000000000000000001",
+          "name": "viscosity",
+          "display_name": "점도",
+          "unit": "cP",
+          "constraint_type": "continuous",
+          "min_value": 0.0,
+          "max_value": null,
+          "group_id": null
+        },
+        {
+          "response_id": "rsp_00000000000000000002",
+          "name": "adhesion",
+          "display_name": "밀착력",
+          "unit": "grade",
+          "constraint_type": "bounded",
+          "min_value": 0.0,
+          "max_value": 5.0,
+          "group_id": null
+        },
+        {
+          "response_id": "rsp_00000000000000000003",
+          "name": "haze",
+          "display_name": "헤이즈",
+          "unit": "%",
+          "constraint_type": "percentage_0_100",
+          "min_value": 0.0,
+          "max_value": 100.0,
+          "group_id": null
+        },
+        {
+          "response_id": "rsp_00000000000000000004",
+          "name": "cure_conversion",
+          "display_name": "경화 전환율",
+          "unit": "%",
+          "constraint_type": "percentage_0_100",
+          "min_value": 0.0,
+          "max_value": 100.0,
+          "group_id": null
+        },
+        {
+          "response_id": "rsp_00000000000000000005",
+          "name": "organic_phase",
+          "display_name": "유기상 비율",
+          "unit": "%",
+          "constraint_type": "sum_100_group",
+          "min_value": 0.0,
+          "max_value": 100.0,
+          "group_id": "cured_composition"
+        },
+        {
+          "response_id": "rsp_00000000000000000006",
+          "name": "inorganic_phase",
+          "display_name": "무기상 비율",
+          "unit": "%",
+          "constraint_type": "sum_100_group",
+          "min_value": 0.0,
+          "max_value": 100.0,
+          "group_id": "cured_composition"
+        },
+        {
+          "response_id": "rsp_00000000000000000007",
+          "name": "cost_index",
+          "display_name": "원가 지수",
+          "unit": "KRW/kg",
+          "constraint_type": "continuous",
+          "min_value": 0.0,
+          "max_value": null,
+          "group_id": null
+        }
+      ],
+      "preprocessing_config": {
+        "encoder": "one_hot",
+        "missing_policy": "drop",
+        "standardize": true,
+        "polynomial_degree": 1,
+        "include_interactions": false,
+        "random_seed": 42
+      },
+      "degree_comparison": null,
+      "training_diagnostics": {
+        "n_train": 16,
+        "n_features": 9,
+        "term_count": 63,
+        "degree": 1,
+        "include_interactions": false,
+        "vif_max": null,
+        "condition_number": null,
+        "measured": false,
+        "computed_by": "samples/generate_fixtures.py"
+      },
+      "update_strategy": "full_retrain",
+      "feature_stats": [
+        {
+          "column": "resin_ratio",
+          "mean": 46.42857142857143,
+          "std": 8.471641368884379,
+          "min_value": 35.0,
+          "max_value": 60.0
+        },
+        {
+          "column": "additive_ratio",
+          "mean": 1.6904761904761905,
+          "std": 0.9382885950113349,
+          "min_value": 0.5,
+          "max_value": 3.0
+        },
+        {
+          "column": "cure_temp",
+          "mean": 118.57142857142857,
+          "std": 20.537008240807452,
+          "min_value": 90.0,
+          "max_value": 150.0
+        },
+        {
+          "column": "substrate=PET",
+          "mean": 0.3333333333333333,
+          "std": 0.4714045207910316,
+          "min_value": 0.0,
+          "max_value": 1.0
+        },
+        {
+          "column": "substrate=PC",
+          "mean": 0.3333333333333333,
+          "std": 0.4714045207910316,
+          "min_value": 0.0,
+          "max_value": 1.0
+        },
+        {
+          "column": "substrate=GLASS",
+          "mean": 0.3333333333333333,
+          "std": 0.4714045207910316,
+          "min_value": 0.0,
+          "max_value": 1.0
+        },
+        {
+          "column": "additive_type=STD",
+          "mean": 1.0,
+          "std": 1.0,
+          "min_value": 1.0,
+          "max_value": 1.0
+        },
+        {
+          "column": "additive_type=LOW_HALO",
+          "mean": 0.0,
+          "std": 1.0,
+          "min_value": 0.0,
+          "max_value": 0.0
+        },
+        {
+          "column": "additive_type=HIGH_FLOW",
+          "mean": 0.0,
+          "std": 1.0,
+          "min_value": 0.0,
+          "max_value": 0.0
+        }
+      ],
+      "coefficients": {
+        "intercept": {
+          "rsp_00000000000000000001": 991.2666666666668,
+          "rsp_00000000000000000002": 3.171219455148026,
+          "rsp_00000000000000000003": 2.630249047303539,
+          "rsp_00000000000000000004": 88.41764421145868,
+          "rsp_00000000000000000005": 61.828585359575804,
+          "rsp_00000000000000000006": 38.17141464042421,
+          "rsp_00000000000000000007": 4167.952380952381
+        },
+        "terms": [
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 97.42387574217045,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 69.43335603083824,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": -23.617559476928843,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 1.1313708498985016,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": -14.142135623730775,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 13.010764773832374,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.17808078495887794,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": -0.13135102978915042,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.07127942145916523,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.00520041495158391,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": -0.07143656991737518,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.06623615496579151,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.7197888844893405,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.5814706725098407,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.0015067988373221406,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.02434934331331846,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": -0.3142013250296422,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.28985198171632415,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 0.00016449393760572183,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": -0.3956681358970757,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 1.5411994947199192,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 6.47978722908458e-05,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": -2.0730787815044286e-05,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": -4.40670844700006e-05,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 1.8307332574345097,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": -1.5899592415816328,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.06443695995061541,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.05546196454521328,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": -0.4640433284898081,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.4085813639445994,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": -1.8307332574345179,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 1.589959241581594,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": -0.06443695995063943,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": -0.05546196454519653,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 0.464043328489819,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": -0.4085813639446203,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 148.25372395547657,
+            "std_error": null
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 825.6939636099723,
+            "std_error": null
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": -1.6453728506142255e-12,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 2.199887763692751,
+            "std_error": null
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": -27.498597046143793,
+            "std_error": null
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 25.29870928245141,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 0.0,
+            "std_error": null
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 0.0,
+            "std_error": null
+          }
+        ],
+        "raw_terms": [
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 11.50000000000001
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 73.99999999999942
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": -1.1500000000000132
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 2.4000000000000545
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": -29.99999999999963
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 27.599999999999792
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 0.0
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 0.0
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 0.0
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.021020812520812504
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": -0.1399900099900113
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.0034707792207791773
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.011031746031746684
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": -0.15153984903984877
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.1405081030081026
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.0
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.0
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 0.0
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.08496451315008023
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.6197141003326555
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 7.336992904000986e-05
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.051652757322860406
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": -0.6665216627587757
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.6148689054359161
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.0
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.0
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": 0.0
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 1.9417009106392785e-05
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": -0.42169129839236286
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 0.07504498594189218
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 0.0001374570447099509
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": -4.39766419300718e-05
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": -9.348040276757348e-05
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 0.0
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 0.0
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 0.0
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.21610136427146667
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": -1.6945311389641537
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.0031376020886322606
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.11765259368354457
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": -0.98438455301856
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.866731959335025
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.0
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.0
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 0.0
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": -0.21610136427146762
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 1.6945311389641122
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": -0.00313760208863343
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": -0.11765259368350903
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 0.9843845530185831
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": -0.8667319593350694
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 0.0
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 0.0
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 0.0
+          },
+          {
+            "term": "resin_ratio",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 17.499999999999993
+          },
+          {
+            "term": "additive_ratio",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 879.9999999999975
+          },
+          {
+            "term": "cure_temp",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": -8.011745583004813e-14
+          },
+          {
+            "term": "substrate=PET",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 4.666666666669362
+          },
+          {
+            "term": "substrate=PC",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": -58.33333333333393
+          },
+          {
+            "term": "substrate=GLASS",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 53.66666666666535
+          },
+          {
+            "term": "additive_type=STD",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 0.0
+          },
+          {
+            "term": "additive_type=LOW_HALO",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 0.0
+          },
+          {
+            "term": "additive_type=HIGH_FLOW",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 0.0
+          },
+          {
+            "term": "intercept",
+            "response_id": "rsp_00000000000000000001",
+            "coefficient": 468.6000000000022
+          },
+          {
+            "term": "intercept",
+            "response_id": "rsp_00000000000000000002",
+            "coefficient": 2.0203676878676955
+          },
+          {
+            "term": "intercept",
+            "response_id": "rsp_00000000000000000003",
+            "coefficient": -2.3708434291939433
+          },
+          {
+            "term": "intercept",
+            "response_id": "rsp_00000000000000000004",
+            "coefficient": 80.2314106168748
+          },
+          {
+            "term": "intercept",
+            "response_id": "rsp_00000000000000000005",
+            "coefficient": 54.28784231518785
+          },
+          {
+            "term": "intercept",
+            "response_id": "rsp_00000000000000000006",
+            "coefficient": 45.71215768481241
+          },
+          {
+            "term": "intercept",
+            "response_id": "rsp_00000000000000000007",
+            "coefficient": 1867.8333333333471
+          }
+        ],
+        "computed_at": "2026-12-01T13:40:00Z"
+      },
+      "evaluation_metrics": {
+        "response_metrics": {
+          "rsp_00000000000000000001": {
+            "response_id": "rsp_00000000000000000001",
+            "r2": 1.0,
+            "rmse": 7.793976920312439e-13,
+            "mae": 5.684341886080801e-13,
+            "mape": 5.764455269708376e-14,
+            "n_train": 16,
+            "n_test": 5
+          },
+          "rsp_00000000000000000002": {
+            "response_id": "rsp_00000000000000000002",
+            "r2": 0.9996630145762436,
+            "rmse": 0.0017314220541902552,
+            "mae": 0.0014746919746905895,
+            "mape": 0.04607345358933084,
+            "n_train": 16,
+            "n_test": 5
+          },
+          "rsp_00000000000000000003": {
+            "response_id": "rsp_00000000000000000003",
+            "r2": 0.999904711792172,
+            "rmse": 0.006823161395407788,
+            "mae": 0.0064631107723880366,
+            "mape": 0.29312885385692167,
+            "n_train": 16,
+            "n_test": 5
+          },
+          "rsp_00000000000000000004": {
+            "response_id": "rsp_00000000000000000004",
+            "r2": 0.999991079681549,
+            "rmse": 0.005218129892758972,
+            "mae": 0.004808016725507969,
+            "mape": 0.005439966131690868,
+            "n_train": 16,
+            "n_test": 5
+          },
+          "rsp_00000000000000000005": {
+            "response_id": "rsp_00000000000000000005",
+            "r2": 0.9900315659443352,
+            "rmse": 0.16571566044380018,
+            "mae": 0.13368910299320333,
+            "mape": 0.2095023181842316,
+            "n_train": 16,
+            "n_test": 5
+          },
+          "rsp_00000000000000000006": {
+            "response_id": "rsp_00000000000000000006",
+            "r2": 0.9900315659443296,
+            "rmse": 0.16571566044384692,
+            "mae": 0.13368910299323886,
+            "mape": 0.37010008167709396,
+            "n_train": 16,
+            "n_test": 5
+          },
+          "rsp_00000000000000000007": {
+            "response_id": "rsp_00000000000000000007",
+            "r2": 1.0,
+            "rmse": 3.733362200687005e-12,
+            "mae": 3.54702933691442e-12,
+            "mape": 9.537613105295608e-14,
+            "n_train": 16,
+            "n_test": 5
+          }
+        },
+        "r2_macro": 0.9970888482769471,
+        "adjusted_r2_macro": 0.9927221206923676,
+        "rmse_macro": 0.0493148620335024,
+        "constraint_violation_rate": 0.0,
+        "interval_coverage": null,
+        "cv_folds": 3,
+        "cv_r2_mean": 0.9982267133919862,
+        "cv_rmse_mean": 0.055859469659638845,
+        "fold_scores": [
+          {
+            "fold": 0,
+            "train_size": 14,
+            "test_size": 7,
+            "r2": 0.9973957873159071,
+            "rmse": 0.06094476373660868
+          },
+          {
+            "fold": 1,
+            "train_size": 14,
+            "test_size": 7,
+            "r2": 0.9986511501767641,
+            "rmse": 0.05964707015307276
+          },
+          {
+            "fold": 2,
+            "train_size": 14,
+            "test_size": 7,
+            "r2": 0.9986332026832875,
+            "rmse": 0.04698657508923509
+          }
+        ],
+        "evaluated_at": "2026-12-01T13:40:00Z",
+        "snapshot_id": "snp_00000000000000000001"
+      },
+      "promotion_decision": {
+        "decision": "promoted",
+        "reason": "초기 baseline 모델 승격",
+        "decided_at": "2026-12-01T14:00:00Z",
+        "decided_by": "PO",
+        "compared_to_model_id": null,
+        "metric_name": null,
+        "metric_delta": null
+      },
+      "artifact_path": null,
+      "trained_at": "2026-12-01T13:40:00Z",
+      "created_at": "2026-12-01T13:40:00Z",
+      "updated_at": "2026-12-01T13:40:00Z"
+    }
+  ],
+  "predictions": [
+    {
+      "prediction_id": "prd_00000000000000000011",
+      "project_id": "prj_00000000000000000001",
+      "model_version_id": "mdl_00000000000000000001",
+      "snapshot_id": "snp_00000000000000000001",
+      "combination_id": "cmb_8583b466ac6ee4aade4c",
+      "input_values": {
+        "fct_00000000000000000001": 35.0,
+        "fct_00000000000000000002": 0.5,
+        "fct_00000000000000000003": 90.0,
+        "fct_00000000000000000004": "lvl_00000000000000000001",
+        "fct_00000000000000000005": "lvl_00000000000000000004"
+      },
+      "predicted_values": {
+        "rsp_00000000000000000001": 807.000000000001,
+        "rsp_00000000000000000002": 3.009502997003,
+        "rsp_00000000000000000003": 0.9710276321616538,
+        "rsp_00000000000000000004": 86.77543075481235,
+        "rsp_00000000000000000005": 61.404161,
+        "rsp_00000000000000000006": 38.595839,
+        "rsp_00000000000000000007": 2925.000000000008
+      },
+      "out_of_domain_warning": null,
+      "constraint_violation": [],
+      "prediction_interval_lower": {
+        "rsp_00000000000000000001": 806.9033446465128,
+        "rsp_00000000000000000002": 2.9128476435147737,
+        "rsp_00000000000000000003": 0.8743722786734274,
+        "rsp_00000000000000000004": 86.67877540132412,
+        "rsp_00000000000000000005": 61.30750564651178,
+        "rsp_00000000000000000006": 38.499183646511774,
+        "rsp_00000000000000000007": 2924.90334464652
+      },
+      "prediction_interval_upper": {
+        "rsp_00000000000000000001": 807.0966553534893,
+        "rsp_00000000000000000002": 3.1061583504912265,
+        "rsp_00000000000000000003": 1.0676829856498802,
+        "rsp_00000000000000000004": 86.87208610830058,
+        "rsp_00000000000000000005": 61.500816353488226,
+        "rsp_00000000000000000006": 38.69249435348822,
+        "rsp_00000000000000000007": 2925.0966553534963
+      },
+      "confidence_interval_lower": {
+        "rsp_00000000000000000001": 806.975836161629,
+        "rsp_00000000000000000002": 2.9853391586309437,
+        "rsp_00000000000000000003": 0.9468637937895972,
+        "rsp_00000000000000000004": 86.75126691644029,
+        "rsp_00000000000000000005": 61.37999716162795,
+        "rsp_00000000000000000006": 38.571675161627944,
+        "rsp_00000000000000000007": 2924.975836161636
+      },
+      "confidence_interval_upper": {
+        "rsp_00000000000000000001": 807.024163838373,
+        "rsp_00000000000000000002": 3.0336668353750564,
+        "rsp_00000000000000000003": 0.9951914705337104,
+        "rsp_00000000000000000004": 86.79959459318441,
+        "rsp_00000000000000000005": 61.428324838372056,
+        "rsp_00000000000000000006": 38.62000283837205,
+        "rsp_00000000000000000007": 2925.0241638383804
+      },
+      "interval_level": 0.95,
+      "constraint_applied": {
+        "rsp_00000000000000000005": "sum_100_proportional",
+        "rsp_00000000000000000006": "sum_100_proportional"
+      },
+      "predicted_at": "2026-12-01T19:00:00Z",
+      "batch_id": null
+    }
+  ],
+  "update_jobs": [
+    {
+      "job_id": "job_00000000000000000011",
+      "project_id": "prj_00000000000000000001",
+      "trigger_type": "drift_detected",
+      "strategy": "rls",
+      "status": "QUEUED",
+      "requested_by": "adaptive-engine",
+      "requested_at": "2026-12-01T19:00:00Z",
+      "started_at": null,
+      "finished_at": null,
+      "base_model_version_id": "mdl_00000000000000000001",
+      "snapshot_id": "snp_00000000000000000001",
+      "candidate_model_id": null,
+      "auto_promote": false,
+      "idempotency_key": "r11-fixture-rls-0001",
+      "forgetting_factor": 0.995,
+      "window_size": null,
+      "learning_rate": null,
+      "progress": 0.0,
+      "steps": [],
+      "error": null,
+      "notes": "R1.1 형상 픽스처 — RLS 후보 요청(실행 증거 아님)"
+    },
+    {
+      "job_id": "job_00000000000000000012",
+      "project_id": "prj_00000000000000000001",
+      "trigger_type": "data_threshold",
+      "strategy": "forgetting_sgd",
+      "status": "QUEUED",
+      "requested_by": "scheduler",
+      "requested_at": "2026-12-01T19:10:00Z",
+      "started_at": null,
+      "finished_at": null,
+      "base_model_version_id": "mdl_00000000000000000001",
+      "snapshot_id": null,
+      "candidate_model_id": null,
+      "auto_promote": false,
+      "idempotency_key": "r11-fixture-sgd-0001",
+      "forgetting_factor": 0.99,
+      "window_size": 12,
+      "learning_rate": 0.01,
+      "progress": 0.0,
+      "steps": [],
+      "error": null,
+      "notes": "R1.1 형상 픽스처 — forgetting SGD + sliding window(실행 증거 아님)"
+    }
+  ]
+}

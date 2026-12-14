@@ -1,14 +1,20 @@
-"""R1.0 model scope — exactly three algorithms, polynomial features preserved.
+"""Model scope — the linear family, polynomial features preserved.
 
-``ADOP0003-PO-GATE-A-CLARIFY-002`` and its REV.01 fix the R1.0 model basis to
+``ADOP0003-PO-GATE-A-CLARIFY-002`` and its REV.01 fixed the R1.0 model basis to
 WO-0002 R02 (OLS/multiple linear regression, Ridge, Lasso). Only ``ols``,
-``ridge`` and ``lasso`` are accepted; ``elastic_net``, ``polynomial``,
+``ridge`` and ``lasso`` were accepted; ``elastic_net``, ``polynomial``,
 ``random_forest`` and ``gradient_boosting`` are request validation errors (422).
+
+R1.1 (``ADOP0003-CO-0003`` WO-R11-0002) adds ``huber`` to the same linear family as
+the robust-regression candidate. The expected set below is therefore re-pinned to
+exactly four values — an equality, not a relaxed membership check — and the four
+unsupported values must still be 422. Tree models remain outside the contract.
 
 Polynomial terms and interactions are *feature settings*, not algorithms: degree
 defaults to 1 (1차항), the user may explicitly select degree 2, and
 ``include_interactions`` is an independent option. The selected settings are
-recorded on the model version and replayed identically for prediction.
+recorded on the model version and replayed identically for prediction. R1.1 also
+makes the schema state the accepted degree range (1 or 2); 3·4차는 DTO에서 422다.
 """
 
 from __future__ import annotations
@@ -43,7 +49,8 @@ SNAPSHOT = "snp_00000000000000000001"
 VISCOSITY = "rsp_00000000000000000001"
 RESPONSES = [f"rsp_{index:020d}" for index in range(1, 8)]
 
-SUPPORTED_ALGORITHMS = {"ols", "ridge", "lasso"}
+R11_ROBUST_ALGORITHMS = {"huber"}
+SUPPORTED_ALGORITHMS = {"ols", "ridge", "lasso"} | R11_ROBUST_ALGORITHMS
 UNSUPPORTED_ALGORITHMS = (
     "elastic_net",
     "polynomial",

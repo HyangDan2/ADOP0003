@@ -62,22 +62,28 @@ class ModelLifecycleStatus(ContractEnum):
 
 
 class AlgorithmName(ContractEnum):
-    """Algorithms supported in R1.0 — exactly three (WO-0002 R02).
+    """Algorithms supported in the contract — the linear family (WO-0002 R02).
 
-    R1.0 model scope is the linear family: ``ols`` (ordinary least squares /
-    multiple linear regression), ``ridge`` and ``lasso``. Only these three values
-    are accepted; any other value is a request validation error (HTTP 422).
+    R1.0 scope is ``ols`` (ordinary least squares / multiple linear regression),
+    ``ridge`` and ``lasso``; any other value is a request validation error (HTTP 422).
 
-    ``elastic_net`` is not a separate R1.0 algorithm, and polynomial regression is
-    not an algorithm at all: it is a user-selected feature transformation carried
-    by ``PreprocessingRequestInput.polynomial_degree`` (default 1 = 1차항).
-    Tree ensembles are outside the R1.0 contract. (``ADOP0003-PO-GATE-A-CLARIFY-002``
-    / ``...-REV01``)
+    R1.1 adds ``huber`` as the robust-regression candidate (``ADOP0003-CO-0003``
+    WO-R11-0002). It is an *alternative estimator* for the same linear model, not a
+    new model family: an implementation may exist only while it is validated, and
+    existing R1.0 algorithms keep working unchanged. Whether a running build can
+    execute ``huber`` is reported by that build, not by this enum.
+
+    ``elastic_net`` is not a separate algorithm, and polynomial regression is not an
+    algorithm at all: it is a user-selected feature transformation carried by
+    ``PreprocessingRequestInput.polynomial_degree`` (default 1 = 1차항; the contract
+    accepts 1 or 2). Tree ensembles stay outside the contract.
+    (``ADOP0003-PO-GATE-A-CLARIFY-002`` / ``...-REV01``, ``ADOP0003-CO-0003``)
     """
 
     OLS = "ols"
     RIDGE = "ridge"
     LASSO = "lasso"
+    HUBER = "huber"
 
 
 class PreprocessingEncoder(ContractEnum):
@@ -147,12 +153,22 @@ class UpdateTriggerType(ContractEnum):
 
 
 class UpdateStrategy(ContractEnum):
-    """How a candidate is trained."""
+    """How a candidate is trained.
+
+    ``full_retrain`` stays the reference strategy and the fallback of every other
+    one. R1.1 adds the two recursive/streaming candidates WO-R11-0001 benchmarks
+    (``rls`` = recursive least squares, ``forgetting_sgd`` = SGD with a forgetting
+    weight). A value being in this enum means the wire accepts it; a build that
+    cannot execute a strategy must reject the request with an explicit error, never
+    silently fall back to another strategy.
+    """
 
     FULL_RETRAIN = "full_retrain"
     INCREMENTAL = "incremental"
     WINDOWED = "windowed"
     CHALLENGER = "challenger"
+    RLS = "rls"
+    FORGETTING_SGD = "forgetting_sgd"
 
 
 class JobStatus(ContractEnum):

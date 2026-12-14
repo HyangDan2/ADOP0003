@@ -480,12 +480,17 @@ class PreprocessingRequestInput(ContractModel):
     연속형 인자의 2차항. ``include_interactions`` is an independent option for
     pairwise interaction terms between continuous factors. The accepted settings
     are stored on the model version and replayed identically for prediction.
+
+    R1.1 closes Gate B §6 d: 3차 이상은 계약에서도 422다. R1.0 already refused
+    degree 3/4 inside the engine while the schema advertised 1..4; the schema now
+    states the range the wire actually allows, so the observable behaviour (HTTP 422
+    ``VALIDATION_ERROR``) is unchanged for every R1.0 client.
     """
 
     encoder: PreprocessingEncoder = PreprocessingEncoder.ONE_HOT
     missing_policy: Literal["drop", "impute_mean", "impute_median"] = "drop"
     standardize: bool = True
-    polynomial_degree: int = Field(default=1, ge=1, le=4)
+    polynomial_degree: int = Field(default=1, ge=1, le=2)
     include_interactions: bool = False
     random_seed: int = Field(default=42, ge=0, le=2**31 - 1)
 
@@ -595,11 +600,22 @@ class ModelList(Page[ModelVersion]):
 
 
 class UpdateRequest(ContractModel):
+    """Request an adaptive update job.
+
+    R1.1 adds the optional strategy parameters and an idempotency key
+    (``ADOP0003-CO-0003``). All are optional, so an R1.0 request is unchanged; the
+    resolved values are recorded on the resulting ``UpdateJob``.
+    """
+
     trigger_type: UpdateTriggerType = UpdateTriggerType.MANUAL
     strategy: UpdateStrategy = UpdateStrategy.FULL_RETRAIN
     base_model_version_id: IdStr | None = None
     notes: str = Field(default="", max_length=1000)
     auto_promote: bool = False
+    idempotency_key: str | None = Field(default=None, max_length=120)
+    forgetting_factor: float | None = Field(default=None, gt=0.0, le=1.0)
+    window_size: int | None = Field(default=None, ge=1)
+    learning_rate: float | None = Field(default=None, gt=0.0)
 
 
 class ModelComparisonRequest(ContractModel):

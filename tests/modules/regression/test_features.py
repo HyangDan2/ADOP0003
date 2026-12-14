@@ -5,10 +5,11 @@ from __future__ import annotations
 import math
 
 import pytest
+from pydantic import ValidationError as PydanticValidationError
 
 from backend.core.contracts.dto import PreprocessingRequestInput
 from backend.core.contracts.entities import PreprocessingConfig
-from backend.core.contracts.enums import PreprocessingEncoder
+from backend.core.contracts.enums import AlgorithmName, PreprocessingEncoder
 from backend.core.contracts.errors import OutOfDomainError, ValidationError
 from backend.modules.regression import RegressionEngine, StaticDatasetSource
 from backend.modules.regression.features import (
@@ -234,12 +235,30 @@ def test_engine_rejects_degrees_that_are_not_r1_0_features(linear_dataset) -> No
     engine = RegressionEngine(StaticDatasetSource(dataset.bundle))
     from backend.core.contracts.dto import FitModelRequest
 
+    # R1.1 states the accepted range in the schema (1..2), so a degree 3 request is
+    # already refused by the DTO. The engine keeps its own guard for callers that
+    # build a payload without validating it; both paths raise ValidationError.
+    with pytest.raises(PydanticValidationError, match="polynomial_degree"):
+        PreprocessingRequestInput(polynomial_degree=3)
+    with pytest.raises(PydanticValidationError, match="polynomial_degree"):
+        PreprocessingRequestInput(polynomial_degree=4)
+
+    unvalidated = FitModelRequest.model_construct(
+        algorithm=AlgorithmName.OLS,
+        response_ids=[dataset.response_ids["viscosity"]],
+        snapshot_id=None,
+        parent_model_version_id=None,
+        test_size=0.2,
+        cv_folds=5,
+        preprocessing=PreprocessingRequestInput.model_construct(
+            encoder=PreprocessingEncoder.ONE_HOT,
+            missing_policy="drop",
+            standardize=True,
+            polynomial_degree=3,
+            include_interactions=False,
+            random_seed=42,
+        ),
+        hyperparameters={},
+    )
     with pytest.raises(ValidationError, match="polynomial_degree"):
-        engine.fit_model(
-            PROJECT,
-            FitModelRequest(
-                algorithm="ols",
-                response_ids=[dataset.response_ids["viscosity"]],
-                preprocessing=PreprocessingRequestInput(polynomial_degree=3),
-            ),
-        )
+        engine.fit_model(PROJECT, unvalidated)

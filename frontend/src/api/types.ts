@@ -1,14 +1,18 @@
 /**
- * Frozen wire types for ADOP0003 contract R1.0.
+ * Frozen wire types for the ADOP0003 contract (R1.0 + the additive R1.1 revision).
  *
  * This file mirrors backend/core/contracts. `tests/contract.test.ts` compares every
  * enum below with docs/architecture/API_SPEC.json, so a contract revision fails the
  * frontend test suite until this file follows.
  *
+ * R1.1 only adds optional fields and enum members (ADOP0003-CO-0003): every R1.0
+ * payload still satisfies these types, and every R1.1 addition is optional.
+ *
  * WO-0004 may extend UI-only types, but must not rename or reshape these.
  */
 
 export const CONTRACT_VERSION = 'R1.0' as const;
+export const CONTRACT_REVISION = 'R1.1' as const;
 export const API_PREFIX = '/api/v1' as const;
 
 export const FactorType = {
@@ -51,6 +55,8 @@ export const AlgorithmName = {
   OLS: 'ols',
   RIDGE: 'ridge',
   LASSO: 'lasso',
+  /** R1.1 robust-regression candidate (WO-R11-0002). */
+  HUBER: 'huber',
 } as const;
 export type AlgorithmName = (typeof AlgorithmName)[keyof typeof AlgorithmName];
 
@@ -117,6 +123,10 @@ export const UpdateStrategy = {
   INCREMENTAL: 'incremental',
   WINDOWED: 'windowed',
   CHALLENGER: 'challenger',
+  /** R1.1 recursive least squares (WO-R11-0001). */
+  RLS: 'rls',
+  /** R1.1 SGD with a forgetting weight (WO-R11-0001). */
+  FORGETTING_SGD: 'forgetting_sgd',
 } as const;
 export type UpdateStrategy = (typeof UpdateStrategy)[keyof typeof UpdateStrategy];
 
@@ -332,7 +342,13 @@ export interface ResponseMetrics {
 export interface EvaluationMetrics {
   response_metrics: Record<string, ResponseMetrics>;
   r2_macro: number | null;
+  /** R1.1: macro mean of per-response adjusted R² (optional). */
+  adjusted_r2_macro?: number | null;
   rmse_macro: number | null;
+  /** R1.1: share of scored predictions outside its constraint, 0..1 (optional). */
+  constraint_violation_rate?: number | null;
+  /** R1.1: empirical out-of-sample coverage of the reported intervals, 0..1 (optional). */
+  interval_coverage?: number | null;
   cv_folds: number | null;
   cv_r2_mean: number | null;
   cv_rmse_mean: number | null;
@@ -371,6 +387,10 @@ export interface ModelVersion {
   algorithm: AlgorithmName;
   preprocessing_config: PreprocessingConfig;
   degree_comparison: DegreeComparison | null;
+  /** R1.1: engine diagnostics (VIF, residual/outlier summary, warnings); optional. */
+  training_diagnostics?: Record<string, unknown> | null;
+  /** R1.1: strategy that produced this version (an UpdateStrategy wire value); optional. */
+  update_strategy?: string | null;
   evaluation_metrics: EvaluationMetrics | null;
   artifact_path: string | null;
   trained_at: string | null;
@@ -400,6 +420,14 @@ export interface UpdateJob {
   snapshot_id: string | null;
   candidate_model_id: string | null;
   auto_promote: boolean;
+  /** R1.1: client idempotency key recorded on the job (optional). */
+  idempotency_key?: string | null;
+  /** R1.1: exponential forgetting weight in (0, 1] (optional). */
+  forgetting_factor?: number | null;
+  /** R1.1: observations kept by a windowed run (optional). */
+  window_size?: number | null;
+  /** R1.1: step size of a gradient-based strategy (optional). */
+  learning_rate?: number | null;
   progress: number;
   steps: JobStepLog[];
   notes: string;

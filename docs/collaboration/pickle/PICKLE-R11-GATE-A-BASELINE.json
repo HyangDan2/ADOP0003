@@ -1,0 +1,85 @@
+{
+  "contract_revision": "R1.1",
+  "gate": "A",
+  "measured_at_utc": "2026-12-14T17:03:58Z",
+  "probe": "scripts/r11_workload_probe.py",
+  "command": "python3 scripts/r11_workload_probe.py --target-workload [--cv-folds 5]",
+  "scope": "in-process RegressionEngine.fit_model (R1.1 contract state) — API/UI path and target hardware belong to WO-R11-0003",
+  "environment": {
+    "python": "3.12.16",
+    "cpu": "AMD EPYC 9R45 96-Core Processor",
+    "cpu_count": 4,
+    "platform": "Linux-6.12.118-guest-1.2-x86_64-with-glibc2.41"
+  },
+  "runs": [
+    {
+      "workload": {
+        "formulations": 14300,
+        "measurements": 100100,
+        "responses": 7,
+        "design_columns": 7,
+        "cv_folds": null
+      },
+      "timing": {
+        "dataset_build_seconds": 1.202,
+        "fit_seconds": 4.92
+      },
+      "memory": {
+        "peak_rss_mb": 249.7
+      },
+      "environment": {
+        "python": "3.12.16",
+        "cpu": "AMD EPYC 9R45 96-Core Processor",
+        "cpu_count": 4,
+        "platform": "Linux-6.12.118-guest-1.2-x86_64-with-glibc2.41"
+      },
+      "note": "in-process RegressionEngine.fit_model — the API/UI path and the target hardware are measured by WO-R11-0003, not by this probe"
+    },
+    {
+      "workload": {
+        "formulations": 14300,
+        "measurements": 100100,
+        "responses": 7,
+        "design_columns": 7,
+        "cv_folds": 5
+      },
+      "timing": {
+        "dataset_build_seconds": 1.146,
+        "fit_seconds": 23.96
+      },
+      "memory": {
+        "peak_rss_mb": 252.9
+      },
+      "environment": {
+        "python": "3.12.16",
+        "cpu": "AMD EPYC 9R45 96-Core Processor",
+        "cpu_count": 4,
+        "platform": "Linux-6.12.118-guest-1.2-x86_64-with-glibc2.41"
+      },
+      "note": "in-process RegressionEngine.fit_model — the API/UI path and the target hardware are measured by WO-R11-0003, not by this probe"
+    },
+    {
+      "workload": {
+        "formulations": 10000,
+        "measurements": 70000,
+        "responses": 7,
+        "design_columns": 7,
+        "cv_folds": null
+      },
+      "timing": {
+        "dataset_build_seconds": 0.837,
+        "fit_seconds": 2.047
+      },
+      "memory": {
+        "peak_rss_mb": 182.4
+      },
+      "environment": {
+        "python": "3.12.16",
+        "cpu": "AMD EPYC 9R45 96-Core Processor",
+        "cpu_count": 4,
+        "platform": "Linux-6.12.118-guest-1.2-x86_64-with-glibc2.41"
+      },
+      "note": "in-process RegressionEngine.fit_model — the API/UI path and the target hardware are measured by WO-R11-0003, not by this probe"
+    }
+  ]
+}

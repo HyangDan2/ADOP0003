@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Generate or verify docs/architecture/CONTRACT_MANIFEST.json.
 
-The manifest pins the exact contract artifacts of R1.0. Any edit to a contract
-file, the OpenAPI spec or the shared fixture requires an intentional manifest
-refresh, which is part of the change procedure in CONTRACT_LOCK.md.
+The manifest pins the exact contract artifacts of the contract revision in force. Any
+edit to a contract file, the OpenAPI spec or a shared fixture requires an intentional
+manifest refresh, which is part of the change procedure in CONTRACT_LOCK.md.
+
+``contract_version`` is the wire version the API reports (unchanged since R1.0);
+``contract_revision`` names the additive revision currently pinned (R1.1).
 """
 
 from __future__ import annotations
@@ -11,9 +14,19 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from backend.core.contracts.version import (  # noqa: E402
+    CONTRACT_REVISION,
+    CONTRACT_VERSION,
+    OPENAPI_VERSION,
+    SCHEMA_VERSION,
+)
+
 MANIFEST = ROOT / "docs" / "architecture" / "CONTRACT_MANIFEST.json"
 
 CONTRACT_FILES = sorted(
@@ -21,6 +34,7 @@ CONTRACT_FILES = sorted(
 ) + [
     ROOT / "docs" / "architecture" / "API_SPEC.json",
     ROOT / "samples" / "mock_fixtures" / "fixtures.json",
+    ROOT / "samples" / "mock_fixtures" / "r11_fixtures.json",
 ]
 
 
@@ -38,9 +52,10 @@ def build() -> dict:
         "\n".join(f"{name}:{hash_}" for name, hash_ in sorted(entries.items())).encode("utf-8")
     ).hexdigest()
     return {
-        "contract_version": "R1.0",
-        "schema_version": "1.0.0",
-        "openapi_version": "3.1.0",
+        "contract_version": CONTRACT_VERSION,
+        "contract_revision": CONTRACT_REVISION,
+        "schema_version": SCHEMA_VERSION,
+        "openapi_version": OPENAPI_VERSION,
         "aggregate_sha256": aggregate,
         "files": entries,
     }

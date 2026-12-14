@@ -34,6 +34,12 @@ DEFAULT_HYPERPARAMETERS: dict[AlgorithmName, dict[str, float]] = {
     AlgorithmName.RIDGE: {"alpha": 1.0},
     AlgorithmName.LASSO: {"alpha": 0.1, "max_iter": 5000, "tol": 1e-8},
 }
+#: Algorithms the contract accepts but this build cannot execute (ADOP0003-CO-0003
+#: WO-R11-0002 implements ``huber``). Kept explicit so a contract-valid request fails
+#: with a clear error instead of an internal one.
+UNIMPLEMENTED_ALGORITHMS: frozenset[AlgorithmName] = frozenset(
+    set(AlgorithmName) - set(DEFAULT_HYPERPARAMETERS)
+)
 CONSTRAINT_POLICIES = {"report", "proportional"}
 VIF_WARNING = 10.0
 CONDITION_WARNING = 1e10
@@ -80,6 +86,12 @@ def resolve_hyperparameters(
     """
 
     name = resolve_algorithm(algorithm)
+    if name in UNIMPLEMENTED_ALGORITHMS:
+        raise ValidationError(
+            f"algorithm {name.value!r} is accepted by the contract but not implemented "
+            "in this build (ADOP0003-CO-0003 WO-R11-0002); supported: "
+            f"{sorted(item.value for item in DEFAULT_HYPERPARAMETERS)}"
+        )
     given = dict(raw or {})
     unknown = set(given) - set(DEFAULT_HYPERPARAMETERS[name]) - {"constraints"}
     if unknown:

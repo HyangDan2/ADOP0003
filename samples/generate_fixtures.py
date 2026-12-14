@@ -6,6 +6,7 @@ Run from the repository root:
 
 Outputs (all committed):
     samples/mock_fixtures/fixtures.json   full fixture set for seed + tests
+    samples/mock_fixtures/r11_fixtures.json  R1.1 additive contract shapes (CO-0003)
     samples/mock_fixtures/dataset.csv     wide ACTUAL dataset
     samples/mock_fixtures/dataset.json    full JSON export (predicted included)
     samples/mock_fixtures/index.json      endpoint -> fixture key map
@@ -28,6 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from backend.core.contracts.version import CONTRACT_REVISION, CONTRACT_VERSION  # noqa: E402
 from backend.api.mock.adaptive_engine import MockAdaptiveEngine  # noqa: E402
 from backend.api.mock.data_engine import InMemoryDataEngine  # noqa: E402
 from backend.api.mock.regression_engine import MockRegressionEngine  # noqa: E402
@@ -50,6 +52,7 @@ from backend.core.contracts.entities import (  # noqa: E402
     MissingMeasurement,
     ModelVersion,
     PredictedMeasurement,
+    PredictionRecord,
     Project,
     PromotionDecision,
     Response,
@@ -573,8 +576,18 @@ def main() -> None:
     )
 
     # Fix identifiers and clear machine-specific artifact paths.
-    def fix_model(model: ModelVersion, model_id: str, label: str, status: ModelLifecycleStatus, parent: str | None) -> ModelVersion:
-        return model.model_copy(
+    # Timestamps are pinned to the fixture timeline so regeneration is byte-identical
+    # on any machine (the engine stamps ``now`` into these records).
+    def fix_model(
+        model: ModelVersion,
+        model_id: str,
+        label: str,
+        status: ModelLifecycleStatus,
+        parent: str | None,
+        *,
+        trained_at: datetime,
+    ) -> ModelVersion:
+        stamped = model.model_copy(
             update={
                 "model_version_id": model_id,
                 "version_label": label,
@@ -583,10 +596,26 @@ def main() -> None:
                 "artifact_path": None,
                 "snapshot_id": SNAPSHOT_1,
                 "promotion_decision": None,
+                "trained_at": trained_at,
+                "created_at": trained_at,
+                "updated_at": trained_at,
+                "coefficients": (
+                    model.coefficients.model_copy(update={"computed_at": trained_at})
+                    if model.coefficients is not None
+                    else None
+                ),
+                "evaluation_metrics": (
+                    model.evaluation_metrics.model_copy(update={"evaluated_at": trained_at})
+                    if model.evaluation_metrics is not None
+                    else None
+                ),
             }
         )
+        return stamped
 
-    v1 = fix_model(model_v1, MODEL_V1, "v1", ModelLifecycleStatus.ACTIVE, None)
+    v1 = fix_model(
+        model_v1, MODEL_V1, "v1", ModelLifecycleStatus.ACTIVE, None, trained_at=dt(280)
+    )
     v1 = v1.model_copy(
         update={
             "promotion_decision": PromotionDecision(
@@ -597,7 +626,14 @@ def main() -> None:
             )
         }
     )
-    v2 = fix_model(model_v2, MODEL_V2, "v2", ModelLifecycleStatus.CANDIDATE, MODEL_V1)
+    v2 = fix_model(
+        model_v2,
+        MODEL_V2,
+        "v2",
+        ModelLifecycleStatus.CANDIDATE,
+        MODEL_V1,
+        trained_at=dt(400),
+    )
     store.models[MODEL_V1] = v1
     store.models[MODEL_V2] = v2
     store.active_models[PROJECT_ID] = MODEL_V1
@@ -609,7 +645,11 @@ def main() -> None:
         MODEL_V1, PredictRequest(combination_id=combos[0].combination_id)
     )
     prediction = in_domain.model_copy(
-        update={"prediction_id": "prd_00000000000000000001", "snapshot_id": SNAPSHOT_1}
+        update={
+            "prediction_id": "prd_00000000000000000001",
+            "snapshot_id": SNAPSHOT_1,
+            "predicted_at": dt(420),
+        }
     )
     ad_hoc_values = {
         FACTOR_IDS["resin_ratio"]: 72.0,  # deliberately outside 30..60
@@ -626,7 +666,11 @@ def main() -> None:
         ),
     )
     ood = ood.model_copy(
-        update={"prediction_id": "prd_00000000000000000002", "snapshot_id": SNAPSHOT_1}
+        update={
+            "prediction_id": "prd_00000000000000000002",
+            "snapshot_id": SNAPSHOT_1,
+            "predicted_at": dt(430),
+        }
     )
     store.predictions[prediction.prediction_id] = prediction
     store.predictions[ood.prediction_id] = ood
@@ -735,6 +779,136 @@ def main() -> None:
         steps=[],
     )
 
+    # ------------------------------------------------------------------
+    # R1.1 additive contract shapes (ADOP0003-CO-0003 Gate A)
+    #
+    # One record of each additive shape, so all four R1.1 streams parse the same
+    # document instead of inventing their own. Every number comes from the rule named
+    # in ``derivation`` and is marked ``synthetic``: these are contract shapes, not
+    # engine evidence, and they never replace the R1.0 fixture set.
+    # ------------------------------------------------------------------
+    assert v1.coefficients is not None and v1.evaluation_metrics is not None
+    columns = [column for entry in v1.feature_schema for column in entry.columns]
+    stats = {stat.column: stat for stat in v1.feature_stats}
+    n_train = min(metric.n_train for metric in v1.evaluation_metrics.response_metrics.values())
+    n_features = len(columns)
+
+    raw_terms: list[dict[str, object]] = []
+    raw_intercepts: dict[str, float] = {}
+    for response_id, intercept in v1.coefficients.intercept.items():
+        shift = 0.0
+        for term in v1.coefficients.terms:
+            if term.response_id != response_id:
+                continue
+            stat = stats.get(term.term)
+            std = stat.std if stat is not None and stat.std else 1.0
+            mean = stat.mean if stat is not None else 0.0
+            raw = term.coefficient / std
+            raw_terms.append(
+                {"term": term.term, "response_id": response_id, "coefficient": raw}
+            )
+            shift += raw * mean
+        raw_intercepts[response_id] = intercept - shift
+    raw_terms.extend(
+        {"term": "intercept", "response_id": response_id, "coefficient": value}
+        for response_id, value in raw_intercepts.items()
+    )
+
+    adjusted = [
+        1.0 - (1.0 - metric.r2) * (n_train - 1) / (n_train - n_features - 1)
+        for metric in v1.evaluation_metrics.response_metrics.values()
+        if metric.r2 is not None and n_train - n_features - 1 > 0
+    ]
+    r11_metrics = v1.evaluation_metrics.model_copy(
+        update={
+            "adjusted_r2_macro": (sum(adjusted) / len(adjusted)) if adjusted else None,
+            "constraint_violation_rate": 0.0,
+            "interval_coverage": None,
+        }
+    )
+    r11_model = v1.model_copy(
+        update={
+            "update_strategy": UpdateStrategy.FULL_RETRAIN.value,
+            "training_diagnostics": {
+                "n_train": n_train,
+                "n_features": n_features,
+                "term_count": len(v1.coefficients.terms),
+                "degree": v1.preprocessing_config.polynomial_degree,
+                "include_interactions": v1.preprocessing_config.include_interactions,
+                "vif_max": None,
+                "condition_number": None,
+                "measured": False,
+                "computed_by": "samples/generate_fixtures.py",
+            },
+            "evaluation_metrics": r11_metrics,
+            "coefficients": v1.coefficients.model_copy(update={"raw_terms": raw_terms}),
+        }
+    )
+
+    group = [RESPONSE_IDS["organic_phase"], RESPONSE_IDS["inorganic_phase"]]
+    constrained = dict(prediction.predicted_values)
+    group_total = constrained[group[0]] + constrained[group[1]]
+    constrained[group[0]] = round(constrained[group[0]] / group_total * 100.0, 6)
+    constrained[group[1]] = round(100.0 - constrained[group[0]], 6)
+    rmse = v1.evaluation_metrics.rmse_macro or 0.0
+    z = 1.959963984540054  # 0.95 two-sided normal quantile
+    pi_margin = z * rmse
+    ci_margin = z * rmse / math.sqrt(n_train)
+    r11_prediction = PredictionRecord(
+        prediction_id="prd_00000000000000000011",
+        project_id=PROJECT_ID,
+        model_version_id=MODEL_V1,
+        snapshot_id=SNAPSHOT_1,
+        combination_id=prediction.combination_id,
+        input_values=prediction.input_values,
+        predicted_values=constrained,
+        out_of_domain_warning=None,
+        constraint_violation=[],
+        prediction_interval_lower={rid: value - pi_margin for rid, value in constrained.items()},
+        prediction_interval_upper={rid: value + pi_margin for rid, value in constrained.items()},
+        confidence_interval_lower={rid: value - ci_margin for rid, value in constrained.items()},
+        confidence_interval_upper={rid: value + ci_margin for rid, value in constrained.items()},
+        interval_level=0.95,
+        constraint_applied={rid: "sum_100_proportional" for rid in group},
+        predicted_at=dt(600),
+    )
+
+    r11_jobs = [
+        UpdateJob(
+            job_id="job_00000000000000000011",
+            project_id=PROJECT_ID,
+            trigger_type=UpdateTriggerType.DRIFT_DETECTED,
+            strategy=UpdateStrategy.RLS,
+            status=JobStatus.QUEUED,
+            requested_by="adaptive-engine",
+            requested_at=dt(600),
+            base_model_version_id=MODEL_V1,
+            snapshot_id=SNAPSHOT_1,
+            auto_promote=False,
+            idempotency_key="r11-fixture-rls-0001",
+            forgetting_factor=0.995,
+            progress=0.0,
+            notes="R1.1 형상 픽스처 — RLS 후보 요청(실행 증거 아님)",
+        ),
+        UpdateJob(
+            job_id="job_00000000000000000012",
+            project_id=PROJECT_ID,
+            trigger_type=UpdateTriggerType.DATA_THRESHOLD,
+            strategy=UpdateStrategy.FORGETTING_SGD,
+            status=JobStatus.QUEUED,
+            requested_by="scheduler",
+            requested_at=dt(610),
+            base_model_version_id=MODEL_V1,
+            auto_promote=False,
+            idempotency_key="r11-fixture-sgd-0001",
+            forgetting_factor=0.99,
+            window_size=12,
+            learning_rate=0.01,
+            progress=0.0,
+            notes="R1.1 형상 픽스처 — forgetting SGD + sliding window(실행 증거 아님)",
+        ),
+    ]
+
     # Export the canonical CSV / JSON.
     csv_result = data.export_dataset(
         PROJECT_ID, DatasetExportRequest(format=DatasetFormat.CSV, include_predicted=False)
@@ -770,6 +944,43 @@ def main() -> None:
     }
     (OUT / "fixtures.json").write_text(
         json.dumps(fixtures, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
+    r11_fixtures = {
+        "contract_version": CONTRACT_VERSION,
+        "contract_revision": CONTRACT_REVISION,
+        "synthetic": True,
+        "purpose": (
+            "R1.1 가산 계약 형상 픽스처 — 네 스트림이 같은 문서로 파싱을 검증한다. "
+            "수치는 derivation 규칙으로 계산한 형상 예시이며 엔진 성능·정확도 증거가 아니다."
+        ),
+        "derivation": {
+            "raw_terms": (
+                "β_raw = β_std / σ_column, 표준화 해제 절편 = intercept_std - Σ(β_raw·μ_column). "
+                "term='intercept' 항목이 절편을 담는다."
+            ),
+            "prediction_interval": "point ± 1.9599639845·rmse_macro (정규근사, 레버리지 미반영)",
+            "confidence_interval": "point ± 1.9599639845·rmse_macro/√n_train (평균응답 근사)",
+            "group_constraint": (
+                "organic_phase·inorganic_phase를 비례 배분으로 합 100에 맞추고 두 번째 값을 "
+                "100-첫째로 계산"
+            ),
+            "adjusted_r2_macro": "1-(1-r2)·(n_train-1)/(n_train-p-1)의 응답 평균 (p=feature column 수)",
+            "constraint_violation_rate": "형상 예측 1건의 제약 위반 0/1",
+            "interval_coverage": "측정하지 않음(null)",
+        },
+        "generated_at": iso(dt(620)),
+        "derived_from": {
+            "model_version_id": MODEL_V1,
+            "snapshot_id": SNAPSHOT_1,
+            "prediction_id": prediction.prediction_id,
+        },
+        "models": [r11_model.model_dump(mode="json")],
+        "predictions": [r11_prediction.model_dump(mode="json")],
+        "update_jobs": [job.model_dump(mode="json") for job in r11_jobs],
+    }
+    (OUT / "r11_fixtures.json").write_text(
+        json.dumps(r11_fixtures, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
 
     index = {
@@ -814,6 +1025,7 @@ def main() -> None:
 | 파일 | 내용 |
 | --- | --- |
 | `fixtures.json` | 프로젝트·인자 5·응답 7·배합 24·측정 168+4·스냅샷 1·모델 2·예측 2·업데이트 작업 3 |
+| `r11_fixtures.json` | R1.1 가산 계약 형상 1벌 — `rls`/`forgetting_sgd` 작업과 전략 파라미터, 예측·신뢰구간과 `interval_level`, `constraint_applied`·합 100 그룹, `training_diagnostics`·`update_strategy`·`raw_terms`, 조정 R²·제약 위반율(구간 커버리지는 미측정 `null`). `synthetic: true`이며 엔진 증거가 아니다. `huber`는 모델 레코드를 꾸미지 않고 계약 enum/DTO 테스트로만 검증한다 |
 | `dataset.csv` | ACTUAL/MISSING 와이드 데이터셋 (UTF-8, `__type`/`__note` 컬럼 포함) |
 | `dataset.json` | 예측 포함 JSON Export 결과 |
 | `index.json` | 엔드포인트 → 픽스처 키 매핑 |
@@ -833,7 +1045,10 @@ def main() -> None:
 
 - 이 픽스처는 **계약 검증용**이며 실제 공정 데이터가 아닙니다.
 - PREDICTED 측정은 모델 평가·적합에 사용되지 않습니다.
-- 파일을 수정하지 말고 생성기를 고친 뒤 재생성하세요.
+- `r11_fixtures.json`은 R1.1 가산 계약(구간·진단·전략 파라미터)의 **형상**만 고정합니다. 수치는
+  생성기 `derivation` 규칙으로 계산한 예시이며, 실제 엔진의 정확도·구간 보장 증거로 쓰지 않습니다.
+- 파일을 수정하지 말고 생성기를 고쳐 재생성하세요. 생성기는 타임스탬프까지 고정하므로
+  같은 입력이면 바이트 동일하게 재생성됩니다.
 """
     (OUT / "README.md").write_text(readme, encoding="utf-8")
 

@@ -446,7 +446,23 @@ class ConstraintViolation(ImmutableModel):
 
 
 class PredictionRecord(ImmutableModel):
-    """One prediction event. Never merged into ACTUAL data automatically."""
+    """One prediction event. Never merged into ACTUAL data automatically.
+
+    R1.1 adds optional uncertainty and constraint information (``ADOP0003-CO-0003``
+    WO-R11-0002). Point predictions stay in ``predicted_values``; every added field is
+    keyed by ``response_id`` over exactly the responses present there, so one record
+    can carry a multi-response model's intervals without reshaping.
+
+    * ``prediction_interval_*`` — interval for a new observation (includes residual
+      noise); ``confidence_interval_*`` — interval for the model's mean response.
+      They are different quantities and are never derived from each other silently.
+    * ``interval_level`` — the coverage level both interval families were built at
+      (e.g. ``0.95``); ``None`` means no interval was computed.
+    * ``constraint_applied`` — the identifier of the constraint handling applied to
+      that response's point prediction (free-form short token recorded by the engine).
+
+    All of them default to ``None``, so an R1.0 record parses and round-trips exactly.
+    """
 
     prediction_id: IdStr
     project_id: IdStr
@@ -457,6 +473,12 @@ class PredictionRecord(ImmutableModel):
     predicted_values: dict[IdStr, float]
     out_of_domain_warning: OutOfDomainWarning | None = None
     constraint_violation: list[ConstraintViolation] = Field(default_factory=list)
+    prediction_interval_lower: dict[IdStr, float] | None = None
+    prediction_interval_upper: dict[IdStr, float] | None = None
+    confidence_interval_lower: dict[IdStr, float] | None = None
+    confidence_interval_upper: dict[IdStr, float] | None = None
+    interval_level: float | None = Field(default=None, gt=0.0, lt=1.0)
+    constraint_applied: dict[IdStr, str] | None = None
     predicted_at: UtcDatetime
     batch_id: str | None = Field(default=None, max_length=80)
 
@@ -466,6 +488,34 @@ class PredictionRecord(ImmutableModel):
             raise ValueError("a prediction record requires at least one predicted value")
         if self.combination_id is None and not self.input_values:
             raise ValueError("an ad-hoc prediction requires input_values")
+
+        interval_pairs = (
+            ("prediction_interval", self.prediction_interval_lower, self.prediction_interval_upper),
+            ("confidence_interval", self.confidence_interval_lower, self.confidence_interval_upper),
+        )
+        for label, lower, upper in interval_pairs:
+            if (lower is None) != (upper is None):
+                raise ValueError(f"{label}_lower and {label}_upper must be given together")
+            if lower is None or upper is None:
+                continue
+            if set(lower) != set(upper):
+                raise ValueError(f"{label} bounds must cover the same responses")
+            unknown = set(lower) - set(self.predicted_values)
+            if unknown:
+                raise ValueError(f"{label} bound refers to an unpredicted response: {sorted(unknown)}")
+            for response_id, low in lower.items():
+                if low > upper[response_id]:
+                    raise ValueError(f"{label} lower bound exceeds its upper bound for {response_id}")
+
+        if self.constraint_applied:
+            unknown = set(self.constraint_applied) - set(self.predicted_values)
+            if unknown:
+                raise ValueError(
+                    f"constraint_applied refers to an unpredicted response: {sorted(unknown)}"
+                )
+            for response_id, token in self.constraint_applied.items():
+                if not token or not token.strip():
+                    raise ValueError(f"constraint_applied[{response_id}] must not be empty")
         return self
 
 
@@ -504,13 +554,14 @@ class PreprocessingConfig(ImmutableModel):
     ``polynomial_degree`` is 1 (1차항) by default; the user may explicitly select
     2 (연속형 인자의 2차항). ``include_interactions`` is an independent input
     option that adds pairwise interaction terms between continuous factors. The
-    recorded settings are replayed unchanged for prediction.
+    recorded settings are replayed unchanged for prediction. R1.1 accepts 1 or 2 only
+    (Gate B §6 d); no R1.0 model record holds a higher degree.
     """
 
     encoder: PreprocessingEncoder = PreprocessingEncoder.ONE_HOT
     missing_policy: str = "drop"
     standardize: bool = True
-    polynomial_degree: int = Field(default=1, ge=1, le=4)
+    polynomial_degree: int = Field(default=1, ge=1, le=2)
     include_interactions: bool = False
     random_seed: int = 42
 
@@ -581,9 +632,36 @@ class FeatureStat(ImmutableModel):
 
 
 class ModelCoefficients(ImmutableModel):
+    """Fitted coefficients of a model version.
+
+    ``terms`` are the coefficients of the *transformed* (encoded, optionally
+    standardized) design columns; ``intercept`` is per response. R1.1 adds
+    ``raw_terms``: the same terms expressed on the original factor scale, so a
+    reported coefficient can be read as a physical effect (``ADOP0003-CO-0003``
+    WO-R11-0002, Gate B §6 b). Each entry is a JSON object with at least
+    ``{"term": str, "response_id": str, "coefficient": number}`` and may carry its
+    own ``std_error``. ``None`` means the engine did not produce raw terms.
+    """
+
     intercept: dict[IdStr, float]
     terms: list[CoefficientTerm] = Field(default_factory=list)
+    raw_terms: list[dict[str, Any]] | None = None
     computed_at: UtcDatetime
+
+    @model_validator(mode="after")
+    def _raw_terms_shape(self) -> "ModelCoefficients":
+        if self.raw_terms is None:
+            return self
+        for entry in self.raw_terms:
+            term = entry.get("term")
+            if not isinstance(term, str) or not term.strip():
+                raise ValueError("every raw term requires a non-empty 'term'")
+            response_id = entry.get("response_id")
+            if response_id is not None and not isinstance(response_id, str):
+                raise ValueError("raw term 'response_id' must be a string")
+            if "coefficient" in entry and not isinstance(entry["coefficient"], (int, float)):
+                raise ValueError("raw term 'coefficient' must be a number")
+        return self
 
 
 class FoldScore(ImmutableModel):
@@ -605,9 +683,22 @@ class ResponseMetrics(ImmutableModel):
 
 
 class EvaluationMetrics(ImmutableModel):
+    """Evaluation record of a model version.
+
+    R1.1 adds three optional metrics (``ADOP0003-CO-0003`` WO-R11-0002):
+    ``adjusted_r2_macro`` (macro mean of per-response adjusted R², so a model is not
+    rewarded for extra terms), ``constraint_violation_rate`` (share of scored
+    predictions outside their response constraint) and ``interval_coverage``
+    (empirical coverage of the reported intervals, measured out of sample). They stay
+    ``None`` when not measured — never filled with a placeholder number.
+    """
+
     response_metrics: dict[IdStr, ResponseMetrics] = Field(default_factory=dict)
     r2_macro: float | None = None
+    adjusted_r2_macro: float | None = None
     rmse_macro: float | None = None
+    constraint_violation_rate: float | None = Field(default=None, ge=0, le=1)
+    interval_coverage: float | None = Field(default=None, ge=0, le=1)
     cv_folds: int | None = Field(default=None, ge=2, le=20)
     cv_r2_mean: float | None = None
     cv_rmse_mean: float | None = None
@@ -651,7 +742,14 @@ def assert_transition(current: ModelLifecycleStatus, target: ModelLifecycleStatu
 
 
 class ModelVersion(EntityModel):
-    """A trained model version and its evaluation record."""
+    """A trained model version and its evaluation record.
+
+    R1.1 adds two optional records (``ADOP0003-CO-0003`` WO-R11-0002/0003):
+    ``training_diagnostics`` (free-form diagnostics the engine wants on the wire, e.g.
+    VIF, residual/outlier summary, solver warnings) and ``update_strategy`` (the
+    strategy that produced this version, as an ``UpdateStrategy`` wire value). Both are
+    ``None`` for an R1.0 record and never required to parse a stored model.
+    """
 
     model_version_id: IdStr
     project_id: IdStr
@@ -665,6 +763,8 @@ class ModelVersion(EntityModel):
     response_schema: list[ResponseSchemaEntry] = Field(default_factory=list)
     preprocessing_config: PreprocessingConfig = Field(default_factory=PreprocessingConfig)
     degree_comparison: DegreeComparison | None = None
+    training_diagnostics: dict[str, Any] | None = None
+    update_strategy: str | None = Field(default=None, max_length=40)
     feature_stats: list[FeatureStat] = Field(default_factory=list)
     coefficients: ModelCoefficients | None = None
     evaluation_metrics: EvaluationMetrics | None = None
@@ -717,6 +817,21 @@ class JobStepLog(ImmutableModel):
 
 
 class UpdateJob(EntityModel):
+    """An adaptive update job and its record.
+
+    R1.1 adds the optional request parameters that decide how a non-full-retrain
+    strategy runs, plus an idempotency key (``ADOP0003-CO-0003`` WO-R11-0001/0003,
+    Gate B §6 f). They are recorded on the job so a recovered or replayed job can be
+    audited against the request that started it. A build that does not implement a
+    parameter rejects it explicitly instead of silently ignoring it.
+
+    * ``idempotency_key`` — client-supplied key; one key may create at most one job.
+    * ``forgetting_factor`` — exponential forgetting weight in (0, 1] for recursive
+      strategies (``1.0`` = no forgetting).
+    * ``window_size`` — number of most recent observations a ``windowed`` run keeps.
+    * ``learning_rate`` — step size of a gradient-based strategy.
+    """
+
     job_id: IdStr
     project_id: IdStr
     trigger_type: UpdateTriggerType
@@ -730,6 +845,10 @@ class UpdateJob(EntityModel):
     snapshot_id: IdStr | None = None
     candidate_model_id: IdStr | None = None
     auto_promote: bool = False
+    idempotency_key: str | None = Field(default=None, max_length=120)
+    forgetting_factor: float | None = Field(default=None, gt=0.0, le=1.0)
+    window_size: int | None = Field(default=None, ge=1)
+    learning_rate: float | None = Field(default=None, gt=0.0)
     progress: float = Field(default=0.0, ge=0.0, le=100.0)
     steps: list[JobStepLog] = Field(default_factory=list)
     error: JobError | None = None

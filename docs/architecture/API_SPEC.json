@@ -2,11 +2,12 @@
   "components": {
     "schemas": {
       "AlgorithmName": {
-        "description": "Algorithms supported in R1.0 — exactly three (WO-0002 R02).\n\nR1.0 model scope is the linear family: ``ols`` (ordinary least squares /\nmultiple linear regression), ``ridge`` and ``lasso``. Only these three values\nare accepted; any other value is a request validation error (HTTP 422).\n\n``elastic_net`` is not a separate R1.0 algorithm, and polynomial regression is\nnot an algorithm at all: it is a user-selected feature transformation carried\nby ``PreprocessingRequestInput.polynomial_degree`` (default 1 = 1차항).\nTree ensembles are outside the R1.0 contract. (``ADOP0003-PO-GATE-A-CLARIFY-002``\n/ ``...-REV01``)",
+        "description": "Algorithms supported in the contract — the linear family (WO-0002 R02).\n\nR1.0 scope is ``ols`` (ordinary least squares / multiple linear regression),\n``ridge`` and ``lasso``; any other value is a request validation error (HTTP 422).\n\nR1.1 adds ``huber`` as the robust-regression candidate (``ADOP0003-CO-0003``\nWO-R11-0002). It is an *alternative estimator* for the same linear model, not a\nnew model family: an implementation may exist only while it is validated, and\nexisting R1.0 algorithms keep working unchanged. Whether a running build can\nexecute ``huber`` is reported by that build, not by this enum.\n\n``elastic_net`` is not a separate algorithm, and polynomial regression is not an\nalgorithm at all: it is a user-selected feature transformation carried by\n``PreprocessingRequestInput.polynomial_degree`` (default 1 = 1차항; the contract\naccepts 1 or 2). Tree ensembles stay outside the contract.\n(``ADOP0003-PO-GATE-A-CLARIFY-002`` / ``...-REV01``, ``ADOP0003-CO-0003``)",
         "enum": [
           "ols",
           "ridge",
-          "lasso"
+          "lasso",
+          "huber"
         ],
         "title": "AlgorithmName",
         "type": "string"
@@ -1117,7 +1118,32 @@
       },
       "EvaluationMetrics": {
         "additionalProperties": false,
+        "description": "Evaluation record of a model version.\n\nR1.1 adds three optional metrics (``ADOP0003-CO-0003`` WO-R11-0002):\n``adjusted_r2_macro`` (macro mean of per-response adjusted R², so a model is not\nrewarded for extra terms), ``constraint_violation_rate`` (share of scored\npredictions outside their response constraint) and ``interval_coverage``\n(empirical coverage of the reported intervals, measured out of sample). They stay\n``None`` when not measured — never filled with a placeholder number.",
         "properties": {
+          "adjusted_r2_macro": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjusted R2 Macro"
+          },
+          "constraint_violation_rate": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Constraint Violation Rate"
+          },
           "cv_folds": {
             "anyOf": [
               {
@@ -1164,6 +1190,19 @@
             },
             "title": "Fold Scores",
             "type": "array"
+          },
+          "interval_coverage": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Coverage"
           },
           "r2_macro": {
             "anyOf": [
@@ -2559,6 +2598,7 @@
       },
       "ModelCoefficients": {
         "additionalProperties": false,
+        "description": "Fitted coefficients of a model version.\n\n``terms`` are the coefficients of the *transformed* (encoded, optionally\nstandardized) design columns; ``intercept`` is per response. R1.1 adds\n``raw_terms``: the same terms expressed on the original factor scale, so a\nreported coefficient can be read as a physical effect (``ADOP0003-CO-0003``\nWO-R11-0002, Gate B §6 b). Each entry is a JSON object with at least\n``{\"term\": str, \"response_id\": str, \"coefficient\": number}`` and may carry its\nown ``std_error``. ``None`` means the engine did not produce raw terms.",
         "properties": {
           "computed_at": {
             "format": "date-time",
@@ -2573,6 +2613,21 @@
             },
             "title": "Intercept",
             "type": "object"
+          },
+          "raw_terms": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Terms"
           },
           "terms": {
             "items": {
@@ -2761,7 +2816,7 @@
       },
       "ModelVersion": {
         "additionalProperties": false,
-        "description": "A trained model version and its evaluation record.",
+        "description": "A trained model version and its evaluation record.\n\nR1.1 adds two optional records (``ADOP0003-CO-0003`` WO-R11-0002/0003):\n``training_diagnostics`` (free-form diagnostics the engine wants on the wire, e.g.\nVIF, residual/outlier summary, solver warnings) and ``update_strategy`` (the\nstrategy that produced this version, as an ``UpdateStrategy`` wire value). Both are\n``None`` for an R1.0 record and never required to parse a stored model.",
         "properties": {
           "algorithm": {
             "$ref": "#/components/schemas/AlgorithmName"
@@ -2901,6 +2956,30 @@
               }
             ],
             "title": "Trained At"
+          },
+          "training_diagnostics": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Training Diagnostics"
+          },
+          "update_strategy": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Update Strategy"
           },
           "updated_at": {
             "format": "date-time",
@@ -3240,7 +3319,7 @@
       },
       "PredictionRecord": {
         "additionalProperties": false,
-        "description": "One prediction event. Never merged into ACTUAL data automatically.",
+        "description": "One prediction event. Never merged into ACTUAL data automatically.\n\nR1.1 adds optional uncertainty and constraint information (``ADOP0003-CO-0003``\nWO-R11-0002). Point predictions stay in ``predicted_values``; every added field is\nkeyed by ``response_id`` over exactly the responses present there, so one record\ncan carry a multi-response model's intervals without reshaping.\n\n* ``prediction_interval_*`` — interval for a new observation (includes residual\n  noise); ``confidence_interval_*`` — interval for the model's mean response.\n  They are different quantities and are never derived from each other silently.\n* ``interval_level`` — the coverage level both interval families were built at\n  (e.g. ``0.95``); ``None`` means no interval was computed.\n* ``constraint_applied`` — the identifier of the constraint handling applied to\n  that response's point prediction (free-form short token recorded by the engine).\n\nAll of them default to ``None``, so an R1.0 record parses and round-trips exactly.",
         "properties": {
           "batch_id": {
             "anyOf": [
@@ -3266,6 +3345,54 @@
             ],
             "title": "Combination Id"
           },
+          "confidence_interval_lower": {
+            "anyOf": [
+              {
+                "patternProperties": {
+                  "^(?:prj|fct|lvl|rsp|cmb|msr|snp|mdl|prd|job)_[0-9a-f]{20}$": {
+                    "type": "number"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Interval Lower"
+          },
+          "confidence_interval_upper": {
+            "anyOf": [
+              {
+                "patternProperties": {
+                  "^(?:prj|fct|lvl|rsp|cmb|msr|snp|mdl|prd|job)_[0-9a-f]{20}$": {
+                    "type": "number"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Interval Upper"
+          },
+          "constraint_applied": {
+            "anyOf": [
+              {
+                "patternProperties": {
+                  "^(?:prj|fct|lvl|rsp|cmb|msr|snp|mdl|prd|job)_[0-9a-f]{20}$": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Constraint Applied"
+          },
           "constraint_violation": {
             "items": {
               "$ref": "#/components/schemas/ConstraintViolation"
@@ -3288,6 +3415,19 @@
             },
             "title": "Input Values",
             "type": "object"
+          },
+          "interval_level": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 1.0,
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Level"
           },
           "model_version_id": {
             "pattern": "^(?:prj|fct|lvl|rsp|cmb|msr|snp|mdl|prd|job)_[0-9a-f]{20}$",
@@ -3322,6 +3462,38 @@
             "pattern": "^(?:prj|fct|lvl|rsp|cmb|msr|snp|mdl|prd|job)_[0-9a-f]{20}$",
             "title": "Prediction Id",
             "type": "string"
+          },
+          "prediction_interval_lower": {
+            "anyOf": [
+              {
+                "patternProperties": {
+                  "^(?:prj|fct|lvl|rsp|cmb|msr|snp|mdl|prd|job)_[0-9a-f]{20}$": {
+                    "type": "number"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prediction Interval Lower"
+          },
+          "prediction_interval_upper": {
+            "anyOf": [
+              {
+                "patternProperties": {
+                  "^(?:prj|fct|lvl|rsp|cmb|msr|snp|mdl|prd|job)_[0-9a-f]{20}$": {
+                    "type": "number"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prediction Interval Upper"
           },
           "project_id": {
             "pattern": "^(?:prj|fct|lvl|rsp|cmb|msr|snp|mdl|prd|job)_[0-9a-f]{20}$",
@@ -3408,7 +3580,7 @@
       },
       "PreprocessingConfig": {
         "additionalProperties": false,
-        "description": "Feature configuration stored on the model version (WO-0002 R01).\n\n``polynomial_degree`` is 1 (1차항) by default; the user may explicitly select\n2 (연속형 인자의 2차항). ``include_interactions`` is an independent input\noption that adds pairwise interaction terms between continuous factors. The\nrecorded settings are replayed unchanged for prediction.",
+        "description": "Feature configuration stored on the model version (WO-0002 R01).\n\n``polynomial_degree`` is 1 (1차항) by default; the user may explicitly select\n2 (연속형 인자의 2차항). ``include_interactions`` is an independent input\noption that adds pairwise interaction terms between continuous factors. The\nrecorded settings are replayed unchanged for prediction. R1.1 accepts 1 or 2 only\n(Gate B §6 d); no R1.0 model record holds a higher degree.",
         "properties": {
           "encoder": {
             "$ref": "#/components/schemas/PreprocessingEncoder",
@@ -3426,7 +3598,7 @@
           },
           "polynomial_degree": {
             "default": 1,
-            "maximum": 4.0,
+            "maximum": 2.0,
             "minimum": 1.0,
             "title": "Polynomial Degree",
             "type": "integer"
@@ -3455,7 +3627,7 @@
       },
       "PreprocessingRequestInput": {
         "additionalProperties": false,
-        "description": "User-selected feature transformation (WO-0002 R01, REV.01 §1).\n\n``polynomial_degree`` is 1 (1차항) by default; selecting 2 requests the\n연속형 인자의 2차항. ``include_interactions`` is an independent option for\npairwise interaction terms between continuous factors. The accepted settings\nare stored on the model version and replayed identically for prediction.",
+        "description": "User-selected feature transformation (WO-0002 R01, REV.01 §1).\n\n``polynomial_degree`` is 1 (1차항) by default; selecting 2 requests the\n연속형 인자의 2차항. ``include_interactions`` is an independent option for\npairwise interaction terms between continuous factors. The accepted settings\nare stored on the model version and replayed identically for prediction.\n\nR1.1 closes Gate B §6 d: 3차 이상은 계약에서도 422다. R1.0 already refused\ndegree 3/4 inside the engine while the schema advertised 1..4; the schema now\nstates the range the wire actually allows, so the observable behaviour (HTTP 422\n``VALIDATION_ERROR``) is unchanged for every R1.0 client.",
         "properties": {
           "encoder": {
             "$ref": "#/components/schemas/PreprocessingEncoder",
@@ -3478,7 +3650,7 @@
           },
           "polynomial_degree": {
             "default": 1,
-            "maximum": 4.0,
+            "maximum": 2.0,
             "minimum": 1.0,
             "title": "Polynomial Degree",
             "type": "integer"
@@ -4601,6 +4773,7 @@
       },
       "UpdateJob": {
         "additionalProperties": false,
+        "description": "An adaptive update job and its record.\n\nR1.1 adds the optional request parameters that decide how a non-full-retrain\nstrategy runs, plus an idempotency key (``ADOP0003-CO-0003`` WO-R11-0001/0003,\nGate B §6 f). They are recorded on the job so a recovered or replayed job can be\naudited against the request that started it. A build that does not implement a\nparameter rejects it explicitly instead of silently ignoring it.\n\n* ``idempotency_key`` — client-supplied key; one key may create at most one job.\n* ``forgetting_factor`` — exponential forgetting weight in (0, 1] for recursive\n  strategies (``1.0`` = no forgetting).\n* ``window_size`` — number of most recent observations a ``windowed`` run keeps.\n* ``learning_rate`` — step size of a gradient-based strategy.",
         "properties": {
           "auto_promote": {
             "default": false,
@@ -4653,10 +4826,47 @@
             ],
             "title": "Finished At"
           },
+          "forgetting_factor": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forgetting Factor"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
+          },
           "job_id": {
             "pattern": "^(?:prj|fct|lvl|rsp|cmb|msr|snp|mdl|prd|job)_[0-9a-f]{20}$",
             "title": "Job Id",
             "type": "string"
+          },
+          "learning_rate": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Learning Rate"
           },
           "notes": {
             "default": "",
@@ -4725,6 +4935,18 @@
           },
           "trigger_type": {
             "$ref": "#/components/schemas/UpdateTriggerType"
+          },
+          "window_size": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Size"
           }
         },
         "required": [
@@ -4774,6 +4996,7 @@
       },
       "UpdateRequest": {
         "additionalProperties": false,
+        "description": "Request an adaptive update job.\n\nR1.1 adds the optional strategy parameters and an idempotency key\n(``ADOP0003-CO-0003``). All are optional, so an R1.0 request is unchanged; the\nresolved values are recorded on the resulting ``UpdateJob``.",
         "properties": {
           "auto_promote": {
             "default": false,
@@ -4792,6 +5015,43 @@
             ],
             "title": "Base Model Version Id"
           },
+          "forgetting_factor": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forgetting Factor"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
+          },
+          "learning_rate": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Learning Rate"
+          },
           "notes": {
             "default": "",
             "maxLength": 1000,
@@ -4805,18 +5065,32 @@
           "trigger_type": {
             "$ref": "#/components/schemas/UpdateTriggerType",
             "default": "manual"
+          },
+          "window_size": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Size"
           }
         },
         "title": "UpdateRequest",
         "type": "object"
       },
       "UpdateStrategy": {
-        "description": "How a candidate is trained.",
+        "description": "How a candidate is trained.\n\n``full_retrain`` stays the reference strategy and the fallback of every other\none. R1.1 adds the two recursive/streaming candidates WO-R11-0001 benchmarks\n(``rls`` = recursive least squares, ``forgetting_sgd`` = SGD with a forgetting\nweight). A value being in this enum means the wire accepts it; a build that\ncannot execute a strategy must reject the request with an explicit error, never\nsilently fall back to another strategy.",
         "enum": [
           "full_retrain",
           "incremental",
           "windowed",
-          "challenger"
+          "challenger",
+          "rls",
+          "forgetting_sgd"
         ],
         "title": "UpdateStrategy",
         "type": "string"

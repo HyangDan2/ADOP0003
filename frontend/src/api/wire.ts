@@ -330,6 +330,8 @@ export interface CoefficientTerm {
 export interface ModelCoefficients {
   intercept: Record<string, number>;
   terms: CoefficientTerm[];
+  /** R1.1: same terms on the original factor scale; optional. */
+  raw_terms?: Array<Record<string, unknown>> | null;
   computed_at: string;
 }
 
@@ -391,6 +393,10 @@ export interface ModelVersionFull {
     random_seed: number;
   };
   degree_comparison: DegreeComparison | null;
+  /** R1.1: engine diagnostics; optional. */
+  training_diagnostics?: Record<string, unknown> | null;
+  /** R1.1: strategy that produced this version; optional. */
+  update_strategy?: string | null;
   evaluation_metrics: EvaluationMetrics | null;
   coefficients?: ModelCoefficients | null;
   hyperparameters?: Record<string, unknown>;
@@ -475,6 +481,16 @@ export interface PredictionRecord {
   predicted_values: Record<string, number>;
   out_of_domain_warning: OutOfDomainWarning | null;
   constraint_violation: ConstraintViolation[];
+  /** R1.1: interval for a new observation, keyed by response_id; optional. */
+  prediction_interval_lower?: Record<string, number> | null;
+  prediction_interval_upper?: Record<string, number> | null;
+  /** R1.1: interval for the model's mean response, keyed by response_id; optional. */
+  confidence_interval_lower?: Record<string, number> | null;
+  confidence_interval_upper?: Record<string, number> | null;
+  /** R1.1: coverage level both interval families were built at, in (0, 1); optional. */
+  interval_level?: number | null;
+  /** R1.1: constraint handling applied per response; optional. */
+  constraint_applied?: Record<string, string> | null;
   predicted_at: string;
 }
 
@@ -515,6 +531,14 @@ export interface UpdateRequestInput {
   base_model_version_id?: string | null;
   auto_promote?: boolean;
   notes?: string;
+  /** R1.1: client idempotency key (optional). */
+  idempotency_key?: string | null;
+  /** R1.1: exponential forgetting weight in (0, 1] (optional). */
+  forgetting_factor?: number | null;
+  /** R1.1: observations kept by a windowed run (optional). */
+  window_size?: number | null;
+  /** R1.1: step size of a gradient-based strategy (optional). */
+  learning_rate?: number | null;
 }
 
 export interface JobError {
@@ -541,6 +565,11 @@ export interface UpdateJobFull {
   snapshot_id: string | null;
   candidate_model_id: string | null;
   auto_promote: boolean;
+  /** R1.1: request parameters recorded on the job; optional. */
+  idempotency_key?: string | null;
+  forgetting_factor?: number | null;
+  window_size?: number | null;
+  learning_rate?: number | null;
   progress: number;
   steps: JobStepLogFull[];
   notes: string;
