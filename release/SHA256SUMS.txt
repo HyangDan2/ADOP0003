@@ -1,0 +1,23 @@
+# ADOP0003 AMRE R1.0-rc — SHA-256 list (verify: sha256sum -c release/SHA256SUMS.txt)
+# product candidate: 20e96fc8af5ed12cb0ef2cddc75813f50e07d953
+# release: R1.0-rc (Release Candidate, 2026-12-14)
+#
+# Delivered binaries are not committed (76 MiB / 928 KiB). Their hashes:
+#   ae01fcf14276fed77add77b2836bcc31b5539188c520a6d6863ded1f731ddf2e  adop0003-amre-R1.0-rc-20e96fc-linux-x86_64-py312.tar.gz (79,919,885 B)
+#   01407e530493432dbaec2c0bfd3150198910645932f68facd5f9bd3e61092b0d  evidence-rc.tar.gz
+# The package carries its own SHA256SUMS.txt for its 282 files.
+#
+fa78ecfeb67d8b8d94c9df697b85a7a0ea89c99dc0c6c2cf0ba7dd94733f2a78  release/USER_MANUAL.md
+622a13f60702d02efb5b6211eaf23f03a49af6af2fabe3d959a3ce515ed5a874  release/RELEASE_MANIFEST.md
+4441ad441dfb34ddaf3686334de396776965e473467d9997690f00fd374198f9  release/CLOSURE_REPORT.md
+08ea4bbf2e1a7d81a4d5d570ca2b5676beddee5ead61626892ec258982078b80  release/UAT_GUIDE.md
+edeaefc80efc44cce9cc6bcbf6244da8cca0b86eea23e97179767f584a4f728f  release/package/install.sh
+b145493d2ad02eabb99a34941798952a8061593add2800d1c86f61e4f9f42a7d  release/package/start.sh
+ef423e333f0a7b60ac107d24a31d00a67a925bce5b9a5f4afe70872ed2ab1e76  release/package/README-OFFLINE.md
+ede0d4fa3a28089ea95064260d17f00cfddc872467edfe81c5e9b07b4b75303c  scripts/build_rc_package.py
+4e33fe5cebc6b6345b5e2824871b60889d02b57b0f1af0fa9b98f5700ebb76fd  scripts/offline_server.py
+f21fb323f0567b6c6c544e59959ebfcaa4914138a7dae5df1dcbc4e75cdfc8c7  scripts/rc/verify_offline.sh
+c21f8261aae1040f47a9a3e602078f175878c167513e6838b19e202e06b79c0b  scripts/rc/rc_smoke.py
+d88c06be7a17e72a499ef739a892e61e48b692f7e265b8a6ec9e1756751e007f  scripts/rc/rc_ui_check.py
+52a1763cd1273e9783ca9ddf79f581a2c71699bca4fa9b73f8b9b99433cc27fe  scripts/rc/socket_audit.py
+bece9102589cca056329074cc2751bc97f499f2befe5ae39b405d42506a997b1  scripts/rc/netguard/sitecustomize.py
