@@ -190,11 +190,13 @@ REST 계약·응답 형태·오류 코드는 그대로다.
 | --- | --- |
 | 기준(4스트림 머지) | `bdd1dee` |
 | Gate B/C 수정 | `ce273ea` — "fix(r11): Gate B — predict without the 100k dataset load, workbench predict guards" (8파일, +367/−15) |
-| 이 문서 커밋 | `ce273ea` 이후 **문서 전용 커밋** (제품 트리 변경 없음; `git diff --stat ce273ea HEAD -- backend frontend tests samples docs/architecture` 로 확인 가능) |
-| 브랜치 | `feat/r1.1-engine-intelligence` **only** — `beta`·`main` 무변경 |
+| 이 문서 커밋 | `90ea6e1` — "docs(r11): Gate B/C/D closure report and PO UAT guide" (문서만; 제품 트리 변경 없음) |
+| 최종 HEAD / 원격 | `90ea6e12f2ad9e2625f28e6081076537fa06a730` = `origin/feat/r1.1-engine-intelligence` (푸시 완료) |
+| 브랜치 | `feat/r1.1-engine-intelligence` **only** — `origin/beta`(`6b203bd`)·`main` 무변경 |
 
-패키지는 제품 SHA `ce273ea`로 빌드했다. 이 문서 커밋은 `docs/`만 바꾸므로 패키지의 `app/` 제품 트리는
-`ce273ea`와 동일하다.
+패키지는 제품 SHA `ce273ea`로 빌드했다. 이 문서 커밋(`90ea6e1`)은 `docs/`만 바꾸므로 패키지의 `app/`
+제품 트리는 `ce273ea`와 동일하다(`git diff --stat ce273ea 90ea6e1 -- backend frontend tests samples docs/architecture`
+결과가 비어 있다).
 
 ---
 
