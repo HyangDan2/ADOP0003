@@ -91,3 +91,6 @@ Gate A 기준선(`tests/r2/test_contracts.py`·`test_api.py` 42건)은 **한 줄
 3. **합성 데이터 경계 확인**: 유사 사양 대체(0.25)는 `origin=sample` 부품에서만 동작합니다. 실DB(W-0001)
    전환 시 합성 부품을 계속 `sample`로 표기할지, 아니면 대체 기능을 완전히 끌지는 PO 결정 사항입니다.
 4. **화면 라벨**: `fixed_source_required`·`similar_needs_approval` 두 사유 코드의 한국어 라벨 정의(0003).
+   → **통합 완료(2026-12-15)**: `r2/frontend/src/lib/format.ts`의 `issueLabel`에
+   `고정 단가 출처 필요`·`유사 사양 확인 필요`로 추가했고, 계약의 모든 `IssueCode`가 라벨을 가지는지
+   `tests/r2/test_contracts.py::test_every_issue_code_has_a_korean_screen_label`이 검사합니다.

@@ -86,6 +86,8 @@ export const issueLabel: Record<string, string> = {
   currency_mismatch: '통화 불일치',
   invalid_quantity: '수량 오류',
   model_unavailable: '가격 모델 없음',
+  fixed_source_required: '고정 단가 출처 필요',
+  similar_needs_approval: '유사 사양 확인 필요',
 };
 
 export const kindLabel: Record<string, string> = {

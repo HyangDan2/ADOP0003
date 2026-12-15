@@ -1,5 +1,5 @@
 {
- "checked_at": "2026-12-15T11:45:54+00:00",
+ "checked_at": "2026-12-15T11:58:51+00:00",
  "product_version": "R2 B0.1",
  "gate": "B — WO-R2-B01-0003 input / import / BOM UX",
  "base_url": "http://127.0.0.1:8124",
@@ -32,7 +32,7 @@
   {
    "check": "가져온 행이 확정 단가로 저장",
    "ok": true,
-   "detail": "[{\"observation_id\": \"PO-FECFF70EE075\", \"spec_values\": {\"size_mm\": 5.5, \"efficacy_lm_w\": 150.0, \"power_w\": 1.0}, \"unit_price\": 1200.0, \"currency\": \"KRW\", \"price_unit\": \"EA\", \"effective_from\": \"2026-12-15\", \"recorded_at\": \"2026-12-15T11:45:49.335447Z\", \"revision_no\": 1, \"source\": \"import\", \"state\": \"active\"}]"
+   "detail": "[{\"observation_id\": \"PO-FC5B1824A803\", \"spec_values\": {\"size_mm\": 5.5, \"efficacy_lm_w\": 150.0, \"power_w\": 1.0}, \"unit_price\": 1200.0, \"currency\": \"KRW\", \"price_unit\": \"EA\", \"effective_from\": \"2026-12-15\", \"recorded_at\": \"2026-12-15T11:58:46.237603Z\", \"revision_no\": 1, \"source\": \"import\", \"state\": \"active\", \"in_effect\": true, \"age_days\": 0, \"stale\": false}]"
   },
   {
    "check": "가져오기가 갱신 이력에 남음",
@@ -143,10 +143,10 @@
  "passed": 27,
  "total": 27,
  "screenshots": [
-  "artifacts/shots/gate-b-import.png",
-  "artifacts/shots/gate-b-bom-edit.png",
-  "artifacts/shots/gate-b-updates.png",
-  "artifacts/shots/gate-b-dashboard.png"
+  "r2/docs/screenshots/gate-b-import.png",
+  "r2/docs/screenshots/gate-b-bom-edit.png",
+  "r2/docs/screenshots/gate-b-updates.png",
+  "r2/docs/screenshots/gate-b-dashboard.png"
  ],
  "console_errors": [],
  "failed_requests": []

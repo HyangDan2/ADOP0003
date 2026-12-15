@@ -11,8 +11,9 @@ Package layout it expects::
     <package>/web/                  frontend/dist built from the same SHA
     <package>/run.py                this file
     <package>/var/r2/               data home created on first start
-      amre.sqlite3                  operating DB (NOT written in demo mode)
-      demo/demo.sqlite3             demo DB (합성 데이터)
+      ops/                         operating DB directory (NOT created in demo mode)
+      demo/demo.sqlite3            demo fixture DB (합성 데이터)
+      demo/adop0003-r2-demo.sqlite3  product demo store (SQLite 영속화, 재기동 유지)
       demo/dataset_from_db.json     the dataset the API serves, read back from the demo DB
 
 From a repository checkout (``python3 scripts/r2/run_offline.py --web-dir r2/frontend/dist``)

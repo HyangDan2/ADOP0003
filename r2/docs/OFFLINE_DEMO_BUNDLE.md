@@ -8,9 +8,10 @@
 
 | 구분 | 경로 (기본값) | 소유/용도 |
 |---|---|---|
-| 데이터 루트 | `R2_DATA_HOME` = `<repo or package>/var/r2` | 이 워크스트림이 정하는 기준 경로 |
-| **운영 DB** | `<root>/amre.sqlite3` | WO-R2-B01-0001/0002의 영속화 대상. **데모 모드는 열지도 만들지도 않음** |
-| **데모(합성) DB** | `<root>/demo/demo.sqlite3` | 합성 fixture 전용. 같은 디렉터리를 공유하지 않음 |
+| 데이터 루트 | `R2_DATA_HOME` = `<repo or package>/var/r2` | 제품 store 경로(`R2_DATA_DIR`)도 같은 루트를 가리킨다 |
+| **운영 DB** | `<root>/ops/adop0003-r2-ops.sqlite3` | WO-R2-B01-0001의 운영 데이터 파일. **데모 모드는 열지도 만들지도 않음** |
+| **데모(합성) fixture DB** | `<root>/demo/demo.sqlite3` | 합성 fixture 전용(WO-R2-B01-0004). 같은 디렉터리를 공유하지 않음 |
+| **제품 데모 store** | `<root>/demo/adop0003-r2-demo.sqlite3` | 입력·가격·BOM·이력의 권한 상태(WO-R2-B01-0001 SQLite 영속화). 기동 시 fixture DB에서 읽은 스냅샷을 시드하고, 재기동하면 그대로 유지된다 |
 | 서빙 데이터 | `<root>/demo/dataset_from_db.json` | 데모 DB에서 **읽어 되돌린** 데이터셋(API가 제공) |
 | 데모 상태 | `<root>/demo/demo_mode.json` | 마지막 준비 결과(경로·해시·건수·load action) |
 
@@ -40,14 +41,18 @@ python3 scripts/r2/demo_control.py reset  --home var/r2   # 샘플 초기화
 
 `r2/backend/mock/demo_mode.py`가 데모 DB를 준비(없으면 init, 있으면 재사용, `--demo-reset`이면 reset)하고,
 DB에서 읽어 낸 스냅샷을 데이터 소스로 API를 만듭니다. 계산은 실제 엔진이 수행하며 가짜 응답 경로는 없습니다.
+제품 store는 같은 데이터 루트의 `demo/adop0003-r2-demo.sqlite3`에 열리므로 `--home` 하나로 fixture DB와 store가 함께 움직입니다.
 
 ```bash
 python3 scripts/r2/run_offline.py --web-dir r2/frontend/dist            # 개발 트리에서 실행
 python3 scripts/r2/run_offline.py --demo-reset --prepare-only          # 데모 DB만 준비하고 종료
 ```
 
-B0.1 참조 서비스는 계산 상태를 메모리에 두므로, 기동 중 입력한 가격 갱신은 재기동 시 합성 초기 상태로 돌아갑니다
-(영속화·복원 유지는 WO-R2-B01-0001/0002 범위).
+계산 상태는 SQLite(`demo/adop0003-r2-demo.sqlite3`)에 커밋되므로, 기동 중 입력한 가격 갱신·BOM 수정·이력은
+**재기동해도 그대로 유지됩니다**(WO-R2-B01-0001 재시작 증빙). `--demo-reset`(=`R2_DEMO_RESET=1`)은 fixture DB와
+제품 store를 **함께** 샘플 기준선으로 되돌리는 "샘플 초기화" 동작입니다. 회귀 확인은 `run_offline.py --demo-reset`
+으로 기동해 이력이 비어 있고 KPI가 기준선인지 보면 됩니다(번들 검증의 `restart_keeps_the_update_history`·
+`restart_returns_to_sample_state` 두 검사).
 
 ## 4. Linux 폐쇄망 번들
 
@@ -75,9 +80,11 @@ R1.x 트리(`backend/`, `frontend/`, `tests/modules`, `release/`, `samples/`, �
 의도적으로 제외하며, 섞여 들어오면 빌드가 실패합니다.
 
 `verify_offline_bundle.py`가 기록하는 항목: `SHA256SUMS` 검증 → `PIP_NO_INDEX`·죽은 프록시·`rc/netguard`
-(enforce) 상태 설치 → 기동·헬스 → 데모 데이터(origin/건수)·데모 DB 실제 행 수 → 4개 메뉴/대시보드/부품 100/제품 8/시나리오 3 →
+(enforce) 상태 설치 → 기동·헬스 → 데모 데이터(origin/건수)·데모 DB 실제 행 수·제품 store 행 수(100/1,224/8/46)와
+fixture DB·store·운영 DB 물리 분리(운영 DB·`ops/` 디렉터리 미생성) → 4개 메뉴/대시보드/부품 100/제품 8/시나리오 3 →
 샘플 시나리오로 가격 갱신(관련 모델만 변동, 무관 모델 불변) → 복원 → 동일 오리진 UI → 프로세스 소켓 감사(비루프백 0)
-→ `demo_db reset` + `verify` → 재기동(합성 기준선 복귀) → netguard DENY 0.
+→ **재기동 무초기화(이력·스냅샷 유지)** → `demo_db reset` + `verify` → **`--demo-reset` 재기동(샘플 기준선 복귀)**
+→ netguard DENY 0.
 결과는 `verify-report.json`/`verify-summary.json`과 로그로 남습니다.
 
 ## 5. 산출물 위치

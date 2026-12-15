@@ -131,4 +131,4 @@ R2_DATA_MODE=demo python3 -m uvicorn r2.backend.api.app:create_app --factory --p
 - **다중 프로세스 동시 쓰기**: WAL + `busy_timeout` + `BEGIN IMMEDIATE`로 설계됐으나 이번 범위에서 실측하지 않았습니다(Gate A NOT RUN 목록 유지). 한 파일에 두 인스턴스가 동시에 쓰면 마지막 writer의 인덱스 기준 diff가 다른 쪽 변경을 덮을 수 있으므로, 제품에서는 인스턴스 1개 운용(uvicorn 단일 워커)을 전제로 합니다.
 - **대용량 성능**(1,000부품/100,000실적): 미측정. 커밋마다 부품·사양 정의 시그니처를 재계산하는 비용이 부품 수에 선형입니다.
 - Windows Portable 패키지·폐쇄망 실기 검증(AC-15)은 WO-R2-B01-0004/Gate D 범위로 남깁니다.
-- Gate A 문서(`DATA_ISOLATION_AND_MOCK_PLAN.md` §1 "현재는 메모리", `ACCEPTANCE_MAPPING.md` AC-09 "재시작 유지 NOT RUN")는 동결 산출물이라 수정하지 않았습니다. 통합 `CHANGE_NOTICE`에서 위 두 줄을 이 문서 기준으로 갱신해 주세요.
+- Gate A 동결 문서의 두 문장은 Gate B 통합(2026-12-15)에서 현행화했습니다: `DATA_ISOLATION_AND_MOCK_PLAN.md` §1 데이터 파일 행과 `ACCEPTANCE_MAPPING.md` AC-05/AC-09 상태(재시작 유지) — 이 문서 §5와 `evidence/storage-restart-evidence.json` 기준입니다.

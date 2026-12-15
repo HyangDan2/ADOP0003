@@ -1,5 +1,5 @@
 {
- "checked_at": "2026-12-15T11:46:09+00:00",
+ "checked_at": "2026-12-15T11:58:41+00:00",
  "product_version": "R2 B0.1",
  "base_url": "http://127.0.0.1:8123",
  "checks": [
@@ -91,13 +91,7 @@
  ],
  "passed": 17,
  "total": 17,
- "screenshots": [
-  "artifacts/shots-a2/gate-a-dashboard.png",
-  "artifacts/shots-a2/gate-a-dashboard-after-refresh.png",
-  "artifacts/shots-a2/gate-a-parts.png",
-  "artifacts/shots-a2/gate-a-products.png",
-  "artifacts/shots-a2/gate-a-updates.png"
- ],
+ "screenshots": [],
  "console_errors": [],
  "failed_requests": []
 }

@@ -7,7 +7,7 @@
 | 프로그램 | `backend/`, `frontend/`, `scripts/`, `release/` (저장소 루트) | `r2/backend/`, `r2/frontend/`, `scripts/r2/` |
 | 테스트 | `tests/`, `tests/modules/…` | `tests/r2/` |
 | 계약 | `backend/core/contracts/` (`R1.0`, API v1) | `r2/backend/core/contracts/` (`R2 B0.1`, API v2) |
-| 데이터 파일 | `var/amre.sqlite3`, `var/adaptive/`, `var/models/` | `r2/…` 하위 별도 경로 (예정: `var/r2/…`), 현재는 메모리 |
+| 데이터 파일 | `var/amre.sqlite3`, `var/adaptive/`, `var/models/` | `var/r2/` 하위 별도 경로: `demo/adop0003-r2-demo.sqlite3`(합성) · `ops/adop0003-r2-ops.sqlite3`(운영), SQLite 영속화 |
 | 합성 데이터 | `samples/mock_fixtures/fixtures.json` (배합비 도메인) | `r2/backend/mock/fixtures/dataset.json` (부품 단가 도메인) |
 
 - `r2/` 코드는 R1.x 모듈을 import 하지 않습니다(`grep -r "from backend" r2/` 결과 0건).
@@ -67,11 +67,11 @@
 
 ## 3. Mock / 실데이터 경계
 
-| 계층 | Gate A (지금) | Gate B/C (예정) |
+| 계층 | Gate A (참조 구현) | Gate B (통합 제품, 현행) |
 |---|---|---|
-| 데이터 | 커밋된 합성 fixture (샘플) | 합성 fixture를 **실제 SQLite에 입력**해 사용 (WO-R2-B01-0004 §3) |
-| 가격 계산 | 참조 서비스가 실제로 계산(응답을 꾸며내는 mock 없음) | 동일 계약 위에 제품 엔진 구현 |
-| 상태 저장 | 메모리 (재시작 시 초기화) | SQLite + 스냅샷/롤백 |
+| 데이터 | 커밋된 합성 fixture (샘플) | 합성 fixture를 **실제 SQLite(demo)** 에 시드해 사용 (WO-R2-B01-0001·0004) |
+| 가격 계산 | 참조 서비스가 실제로 계산(응답을 꾸며내는 mock 없음) | 동일 계약 위에 제품 엔진 구현(동일) |
+| 상태 저장 | 메모리 (재시작 시 초기화) | **SQLite 파일 + 원자적 트랜잭션·스냅샷/복원** (재시작 후 유지) |
 | 화면 | 빌드된 프로토타입이 참조 API 호출 | 동일 4화면, 실 데이터 경로 |
 
 금지 사항 준수: 제품 실행 경로에서 API 응답이나 계산 결과를 **가짜로 반환하는 Mock Engine은 두지 않았습니다.**
@@ -85,9 +85,9 @@ fixture는 "DB에 들어갈 합성 데이터"이고, 계산은 매 요청 실제
 - 원본 RC·증거 번들은 공개 저장소에 올리지 않는다는 기존 규칙(R1.0 Gate D)을 그대로 따르며,
   이번 Gate A 산출물은 텍스트·코드·작은 캡처뿐입니다.
 
-## 5. 백업·복원 계획 (Gate B에서 구현할 것)
+## 5. 백업·복원 — Gate B에서 구현·실측 완료
 
 - 갱신 1건 = `UpdateEvent` + before/after `CostSnapshot` + undo 레코드(관찰·BOM 원본 행).
 - 복원 = undo 레코드로 관측/BOM 상태를 되돌리고 영향 모델만 재계산 → `kind=restore` 이벤트, 원 이벤트 `status=rolled_back`.
-- Gate A 참조 구현에서 이 흐름을 실제로 동작시켰습니다(`tests/r2/test_api.py::test_restore_returns_the_previous_state_and_closes_the_update`).
-- SQLite 이식 시 트랜잭션·백업 파일 정책은 R1.0에서 검증된 `Database` 계층을 재사용합니다(A5 참조).
+- 통합 트리에서 실측했습니다: `tests/r2/test_storage_persistence.py` 21건(재시작 유지·복원 재현·실패 시 원자적 롤백 포함), 실제 프로세스 2회 기동 증빙 `r2/docs/evidence/storage-restart-evidence.json`.
+- SQLite 이식은 R1.0에서 검증된 `Database` 계층(R-01)을 방식 그대로 이식했고, 상세 설계·남은 위험은 `r2/docs/STORAGE_PERSISTENCE.md`.

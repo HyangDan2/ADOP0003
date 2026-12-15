@@ -18,7 +18,7 @@ mkdir -p "${DATA_HOME}/demo"
 
 export R2_DATA_HOME="${DATA_HOME}"
 export R2_DEMO_DB="${R2_DEMO_DB:-${DATA_HOME}/demo/demo.sqlite3}"
-export R2_OPERATING_DB="${R2_OPERATING_DB:-${DATA_HOME}/amre.sqlite3}"
+export R2_OPERATING_DB="${R2_OPERATING_DB:-${DATA_HOME}/ops/adop0003-r2-ops.sqlite3}"
 export R2_HOST="${R2_HOST:-127.0.0.1}"
 export R2_PORT="${R2_PORT:-8000}"
 # Keep a caller-provided PYTHONPATH (the offline verification guard arrives that way).

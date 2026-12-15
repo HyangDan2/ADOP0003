@@ -10,7 +10,7 @@ Operator-facing entry point for WO-R2-B01-0004 §2:
     python3 scripts/r2/demo_control.py status --json
 
 Every command refuses to write outside ``<home>/demo``; the operating database
-(``<home>/amre.sqlite3``) is never touched by this script.
+(``<home>/ops/adop0003-r2-ops.sqlite3``) is never touched by this script.
 """
 
 from __future__ import annotations

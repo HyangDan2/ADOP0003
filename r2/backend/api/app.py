@@ -84,6 +84,7 @@ def open_runtime(
     data_mode: str | DataMode | None = None,
     storage_paths: StoragePaths | None = None,
     store: SqliteStore | None = None,
+    demo_reset: bool | None = None,
 ) -> tuple[SqliteStore, PersistentCostIntelligenceEngine]:
     """Open the store for one data mode and bind the engine to it.
 
@@ -91,12 +92,16 @@ def open_runtime(
     physical file; the demo database is seeded with the committed synthetic dataset
     the first time it is opened, the operational database never is. Passing ``store``
     reuses an already opened file (its own mode wins over ``data_mode``).
+    ``demo_reset`` (default: the ``R2_DEMO_RESET`` env flag) drops the demo store's
+    rows and re-seeds the sample dataset — "샘플 초기화" for the whole demo product, so
+    the update history and BOM edits go back to the baseline together.
     """
     opened = store
     if opened is None:
         opened = SqliteStore.open(storage_paths or StoragePaths.resolve(data_dir, data_mode))
     dataset = load_dataset(dataset_path)
-    if _demo_reset_requested() and opened.mode is DataMode.DEMO:
+    reset = _demo_reset_requested() if demo_reset is None else bool(demo_reset)
+    if reset and opened.mode is DataMode.DEMO:
         opened.reset_demo(dataset)
     engine = PersistentCostIntelligenceEngine(opened, dataset)
     return opened, engine
@@ -110,6 +115,7 @@ def create_app(
     data_mode: str | DataMode | None = None,
     storage_paths: StoragePaths | None = None,
     store: SqliteStore | None = None,
+    demo_reset: bool | None = None,
 ) -> FastAPI:
     opened_store, engine = open_runtime(
         dataset_path,
@@ -117,6 +123,7 @@ def create_app(
         data_mode=data_mode,
         storage_paths=storage_paths,
         store=store,
+        demo_reset=demo_reset,
     )
 
     @asynccontextmanager

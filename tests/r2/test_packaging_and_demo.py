@@ -27,7 +27,15 @@ REPO = Path(__file__).resolve().parents[2]
 
 @pytest.fixture(autouse=True)
 def _isolated_env(monkeypatch):
-    for key in ("R2_DATA_HOME", "R2_DEMO_DB", "R2_OPERATING_DB", "R2_DATASET"):
+    for key in (
+        "R2_DATA_HOME",
+        "R2_DEMO_DB",
+        "R2_OPERATING_DB",
+        "R2_DATASET",
+        "R2_DATA_DIR",
+        "R2_DATA_MODE",
+        "R2_DEMO_RESET",
+    ):
         monkeypatch.delenv(key, raising=False)
     yield
 
@@ -45,7 +53,7 @@ def _load(home: Path, *, action: str = "init") -> demo_db.DemoLoadResult:
 def test_demo_paths_keep_sample_and_operating_data_in_separate_files(home: Path) -> None:
     paths = demo_db.demo_paths(home=home)
     assert paths.demo_db == home.resolve() / "demo" / "demo.sqlite3"
-    assert paths.operating_db == home.resolve() / "amre.sqlite3"
+    assert paths.operating_db == home.resolve() / "ops" / "adop0003-r2-ops.sqlite3"
     assert paths.demo_db != paths.operating_db
     assert paths.demo_db.parent.name == "demo"
     assert paths.separated
@@ -229,12 +237,71 @@ def test_demo_mode_never_creates_the_operating_database(home: Path) -> None:
     assert not paths.operating_db.exists()
 
 
+# --------------------------------------------------- WO-0001 × WO-0004 integration
+def test_product_store_lives_under_the_same_data_home_as_the_demo_fixture(home: Path) -> None:
+    """One ``--home`` moves the fixture DB and the product store together."""
+
+    app = create_demo_app(home=home)
+    try:
+        assert app.state.product_store == str(
+            home.resolve() / "demo" / "adop0003-r2-demo.sqlite3"
+        )
+        assert Path(app.state.product_store).is_file()
+        assert Path(app.state.product_store) != demo_db.demo_paths(home=home).demo_db
+    finally:
+        app.state.store.close()
+
+
+def test_a_restart_keeps_history_and_a_demo_reset_returns_to_baseline(home: Path) -> None:
+    """SQLite keeps the committed history; 샘플 초기화 puts the product back to the sample."""
+
+    first = create_demo_app(home=home)
+    try:
+        client = TestClient(first)
+        staged = client.post("/api/v2/scenarios/S-01/stage").json()
+        assert staged["staged"] >= 1
+        refreshed = client.post("/api/v2/pricing/refresh").json()
+        update_id = refreshed["event"]["update_id"]
+        totals = {
+            row["product_model_id"]: row["total_material_cost"]
+            for row in client.get("/api/v2/dashboard").json()["product_costs"]
+        }
+        assert client.get(f"/api/v2/updates/{update_id}").status_code == 200
+    finally:
+        first.state.store.close()
+
+    # Plain restart (prepare → reuse): the update history and the totals are still there.
+    restarted = create_demo_app(home=home)
+    try:
+        assert restarted.state.demo_mode["action"] == "reuse"
+        client = TestClient(restarted)
+        ids = [row["update_id"] for row in client.get("/api/v2/updates").json()["items"]]
+        assert update_id in ids
+        assert {
+            row["product_model_id"]: row["total_material_cost"]
+            for row in client.get("/api/v2/dashboard").json()["product_costs"]
+        } == totals
+    finally:
+        restarted.state.store.close()
+
+    # 샘플 초기화: the whole demo product (store + fixture DB) goes back to the sample.
+    reset = create_demo_app(home=home, reset=True)
+    try:
+        assert reset.state.demo_mode["action"] == "reset"
+        client = TestClient(reset)
+        assert client.get("/api/v2/updates").json()["items"] == []
+        health = client.get("/api/v2/meta/health").json()
+        assert health["dataset"]["origin"] == "sample"
+    finally:
+        reset.state.store.close()
+
+
 def test_demo_mode_status_file_records_the_paths(home: Path) -> None:
     prepare(home=home)
     status = json.loads((home / "demo" / "demo_mode.json").read_text(encoding="utf-8"))
     assert status["demo_mode"] is True
     assert status["db_path"].endswith("demo/demo.sqlite3")
-    assert status["operating_db"].endswith("amre.sqlite3")
+    assert status["operating_db"].endswith("ops/adop0003-r2-ops.sqlite3")
     assert status["counts"]["active_observations"] == 1221
 
 
@@ -363,7 +430,7 @@ def test_rc_info_and_manifest_describe_the_demo_data_paths(tmp_path: Path) -> No
         rc_info = json.loads(tar.extractfile(f"{root}/RC_INFO.json").read())
         manifest = tar.extractfile(f"{root}/MANIFEST.md").read().decode("utf-8")
     assert rc_info["demo_db"].endswith("var/r2/demo/demo.sqlite3")
-    assert rc_info["operating_db"].endswith("var/r2/amre.sqlite3")
+    assert rc_info["operating_db"].endswith("var/r2/ops/adop0003-r2-ops.sqlite3")
     assert rc_info["dataset_id"] == "adop0003-r2b01-sample-v1"
     assert "R1.x" in manifest and "demo/demo.sqlite3" in manifest
 

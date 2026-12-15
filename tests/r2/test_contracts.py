@@ -411,3 +411,27 @@ def test_no_user_facing_algorithm_setting_in_dtos():
         module = __import__("r2.backend.core.contracts.dto", fromlist=[dto_name])
         names |= set(getattr(module, dto_name).model_fields)
     assert not (forbidden & names)
+
+
+# ---------------------------------------------------------------------------
+# WO-0002 × WO-0003 integration: every IssueCode has a Korean screen label
+# ---------------------------------------------------------------------------
+
+def test_every_issue_code_has_a_korean_screen_label():
+    """The frontend label map must cover the contract's IssueCode, including
+    ``fixed_source_required`` and ``similar_needs_approval`` (WO-R2-B01-0002 §4)."""
+
+    import re
+    from pathlib import Path
+
+    format_ts = (
+        Path(__file__).resolve().parents[2] / "r2" / "frontend" / "src" / "lib" / "format.ts"
+    ).read_text(encoding="utf-8")
+    block = re.search(r"export const issueLabel: Record<string, string> = \{(.*?)\n\};", format_ts, re.S)
+    assert block, "issueLabel map not found in r2/frontend/src/lib/format.ts"
+    labels = dict(re.findall(r"^\s*([a-z_]+):\s*'([^']+)'", block.group(1), re.M))
+    missing = {code.value for code in IssueCode} - set(labels)
+    assert not missing, f"IssueCode without a Korean label: {sorted(missing)}"
+    assert labels["fixed_source_required"] == "고정 단가 출처 필요"
+    assert labels["similar_needs_approval"] == "유사 사양 확인 필요"
+    assert all(label.strip() for label in labels.values())

@@ -62,6 +62,8 @@ def main() -> int:
         shots_dir.mkdir(parents=True, exist_ok=True)
 
     server_log = open(evidence_dir / "server.log", "w", encoding="utf-8")  # noqa: SIM115
+    # Since WO-R2-B01-0001 the state is a SQLite file, so a second run would see the
+    # first run's prices and history. Each smoke starts from the sample baseline.
     server = subprocess.Popen(  # noqa: S603 - fixed argv
         [
             sys.executable,
@@ -77,6 +79,7 @@ def main() -> int:
             "warning",
         ],
         cwd=ROOT,
+        env={**os.environ, "R2_DEMO_RESET": "1"},
         stdout=server_log,
         stderr=subprocess.STDOUT,
     )

@@ -76,6 +76,8 @@ def main() -> int:
     )
 
     server_log = open(evidence_dir / "server-gate-b.log", "w", encoding="utf-8")  # noqa: SIM115
+    # SQLite state (WO-R2-B01-0001): start from the sample baseline so the flow below
+    # (100 parts, empty history, blocked model) is the same on every run.
     server = subprocess.Popen(  # noqa: S603 - fixed argv
         [
             sys.executable,
@@ -91,6 +93,7 @@ def main() -> int:
             "warning",
         ],
         cwd=ROOT,
+        env={**os.environ, "R2_DEMO_RESET": "1"},
         stdout=server_log,
         stderr=subprocess.STDOUT,
     )

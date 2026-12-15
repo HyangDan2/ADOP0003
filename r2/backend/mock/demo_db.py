@@ -5,10 +5,11 @@ database*, on a path that is physically separate from the operating database, wi
 a one-command reset (샘플 초기화) and no fake calculation path. This module owns
 that store:
 
-* :func:`demo_paths` resolves the operating DB (``<home>/amre.sqlite3``) and the
-  demo DB (``<home>/demo/demo.sqlite3``) from ``R2_DATA_HOME``; the two never share
-  a directory and :func:`assert_demo_target` refuses to write sample rows anywhere
-  but the demo directory.
+* :func:`demo_paths` resolves the operating DB
+  (``<home>/ops/adop0003-r2-ops.sqlite3``, the path ``r2/backend/storage/paths.py``
+  opens) and the demo fixture DB (``<home>/demo/demo.sqlite3``) from
+  ``R2_DATA_HOME``; the two never share a directory and :func:`assert_demo_target`
+  refuses to write sample rows anywhere but the demo directory.
 * :func:`load_fixture` writes the committed fixture (``fixtures/dataset.json``) into
   relational tables inside one transaction, and records every load in
   ``demo_load_log`` so an operator can see when the sample was loaded or reset.
@@ -46,10 +47,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
+from ..storage.paths import OPS_DATABASE_NAME
+
 FIXTURE_PATH = Path(__file__).with_name("fixtures") / "dataset.json"
 DB_SCHEMA_VERSION = "r2-demo-db-1"
 SAMPLE_ORIGIN = "sample"
-OPERATING_DB_NAME = "amre.sqlite3"
+#: The operating database the product store opens (``storage/paths.py``). This module
+#: never writes it; the name is shared so the "운영 DB는 생성되지 않았다" check
+#: points at the file the product would really use.
+OPERATING_DB_NAME = OPS_DATABASE_NAME
+OPERATING_DIR_NAME = "ops"
 DEMO_DIR_NAME = "demo"
 DEMO_DB_NAME = "demo.sqlite3"
 SNAPSHOT_NAME = "dataset_from_db.json"
@@ -94,8 +101,8 @@ def demo_paths(home: str | Path | None = None, demo_db: str | Path | None = None
 
     ``R2_DATA_HOME`` sets the data root (default ``<repo>/var/r2``). ``R2_DEMO_DB``
     may point at a specific file; it still has to sit inside ``<home>/demo``.
-    The operating database is ``R2_OPERATING_DB`` or ``<home>/amre.sqlite3`` and is
-    *never* written by this module.
+    The operating database is ``R2_OPERATING_DB`` or
+    ``<home>/ops/adop0003-r2-ops.sqlite3`` and is *never* written by this module.
     """
 
     if home is None:
@@ -104,7 +111,7 @@ def demo_paths(home: str | Path | None = None, demo_db: str | Path | None = None
     demo_dir = home_path / DEMO_DIR_NAME
     demo_path = Path(demo_db).expanduser() if demo_db else Path(os.environ.get("R2_DEMO_DB") or demo_dir / DEMO_DB_NAME)
     demo_path = demo_path.resolve()
-    operating = os.environ.get("R2_OPERATING_DB") or home_path / OPERATING_DB_NAME
+    operating = os.environ.get("R2_OPERATING_DB") or home_path / OPERATING_DIR_NAME / OPERATING_DB_NAME
     operating_path = Path(operating).expanduser()
     if not operating_path.is_absolute():
         operating_path = (home_path / operating_path).resolve()

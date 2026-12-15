@@ -12,8 +12,8 @@ guard (``rc/netguard``: every non-loopback connect/DNS refused and logged), then
   is served from the same origin,
 * a real price update from a sample scenario: related models move, unrelated models
   keep their total, then the update is restored to the previous state,
-* 샘플 초기화 (``demo_db reset``) and a restart, which returns the process to the
-  synthetic baseline,
+* 샘플 초기화 (``demo_db reset`` + ``start.sh --demo-reset``) and a restart, which
+  returns the product (store rows and update history) to the synthetic baseline,
 * that the demo database and the operating database are separate files and that the
   operating database was never created,
 * that the process opened no non-loopback socket, and how many attempts the guard denied.
@@ -184,6 +184,25 @@ def db_counts(path: Path) -> dict[str, int]:
         conn.close()
 
 
+def store_counts(path: Path) -> dict[str, int]:
+    """Row counts of the product store (``storage/schema.py`` DDL)."""
+
+    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    try:
+        def count(table: str) -> int:
+            return int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+
+        return {
+            "parts": count("parts"),
+            "observations": count("price_observations"),
+            "products": count("products"),
+            "bom_lines": count("bom_lines"),
+            "update_events": count("update_events"),
+        }
+    finally:
+        conn.close()
+
+
 def demo_db_status(path: Path) -> dict[str, Any]:
     conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
@@ -250,11 +269,11 @@ class Server:
             env["R2_NETGUARD_MODE"] = "enforce"
         return env
 
-    def start(self, label: str) -> bool:
+    def start(self, label: str, *extra_args: str) -> bool:
         log_path = self.log_dir / f"server-{label}.log"
         self.log_handle = log_path.open("w", encoding="utf-8")
         self.process = subprocess.Popen(
-            ["bash", str(self.package / "start.sh")],
+            ["bash", str(self.package / "start.sh"), *extra_args],
             cwd=str(self.package),
             env=self.environment(),
             stdout=self.log_handle,
@@ -441,7 +460,8 @@ def main(argv: list[str] | None = None) -> int:
         check("health_status_ok", health.get("status") == "ok", health.get("product_version"))
 
         demo_db = package / "var" / "r2" / "demo" / "demo.sqlite3"
-        operating_db = package / "var" / "r2" / "amre.sqlite3"
+        demo_store = package / "var" / "r2" / "demo" / "adop0003-r2-demo.sqlite3"
+        operating_db = package / "var" / "r2" / "ops" / "adop0003-r2-ops.sqlite3"
         counts = db_counts(demo_db) if demo_db.is_file() else {}
         report["demo_db_counts"] = counts
         check(
@@ -472,8 +492,34 @@ def main(argv: list[str] | None = None) -> int:
         )
         check(
             "demo_and_operating_paths_separate",
-            demo_db.parent.name == "demo" and demo_db != operating_db and not operating_db.exists(),
-            {"demo_db": str(demo_db), "operating_db": str(operating_db), "operating_created": operating_db.exists()},
+            demo_db.parent.name == "demo"
+            and demo_db != operating_db
+            and not operating_db.exists()
+            and not operating_db.parent.exists(),
+            {
+                "demo_db": str(demo_db),
+                "operating_db": str(operating_db),
+                "operating_created": operating_db.exists(),
+                "operating_dir_created": operating_db.parent.exists(),
+            },
+        )
+        check(
+            "product_store_lives_in_the_demo_dir",
+            demo_store.is_file()
+            and demo_store != demo_db
+            and demo_store.parent == demo_db.parent
+            and demo_store.parent != operating_db.parent,
+            {"store": str(demo_store), "fixture_db": str(demo_db)},
+        )
+        store_rows = store_counts(demo_store) if demo_store.is_file() else {}
+        report["product_store_counts"] = store_rows
+        check(
+            "product_store_was_seeded_from_the_demo_db",
+            store_rows.get("parts") == 100
+            and store_rows.get("observations") == 1224
+            and store_rows.get("products") == 8
+            and store_rows.get("bom_lines") == 46,
+            store_rows,
         )
 
         meta_payload = http_json(f"{server.base}/api/v2/meta")
@@ -599,8 +645,32 @@ def main(argv: list[str] | None = None) -> int:
         peers = non_loopback_sockets(pid)
         report["non_loopback_sockets"] = peers
         check("no_non_loopback_socket", not peers, {"peers": peers[:5], "pid": pid})
+        history_before_stop = [row["update_id"] for row in http_json(f"{server.base}/api/v2/updates").get("items", [])]
+        report["history_before_stop"] = history_before_stop
     finally:
         server.stop()
+
+    # --- restart without reset: the committed history survives (SQLite 영속화) ---------
+    restarted = server.start("2")
+    check("server_restarted_without_reset", restarted, server.start_detail or server.base)
+    if restarted:
+        try:
+            updates_kept = http_json(f"{server.base}/api/v2/updates")
+            kept_ids = [row["update_id"] for row in updates_kept.get("items", [])]
+            report["history_after_restart"] = kept_ids
+            check("restart_keeps_the_update_history", kept_ids == history_before_stop, {
+                "before": history_before_stop,
+                "after": kept_ids,
+            })
+            if history_before_stop:
+                first_event = http_json(f"{server.base}/api/v2/updates/{history_before_stop[0]}")
+                check(
+                    "restart_keeps_snapshots_and_line_changes",
+                    bool(first_event.get("before")) and bool(first_event.get("after")),
+                    {"update_id": history_before_stop[0], "keys": sorted(first_event)[:12]},
+                )
+        finally:
+            server.stop()
 
     # --- 샘플 초기화 + restart ---------------------------------------------------------
     reset_run = server.run_python(["-m", "r2.backend.mock.demo_db", "reset", "--json"])
@@ -624,7 +694,7 @@ def main(argv: list[str] | None = None) -> int:
         {"returncode": verify_run.returncode, "stderr": verify_run.stderr[-300:]},
     )
 
-    restarted = server.start("2")
+    restarted = server.start("3", "--demo-reset")
     check("server_restarted_after_reset", restarted, server.base)
     if restarted:
         try:
@@ -641,7 +711,10 @@ def main(argv: list[str] | None = None) -> int:
             check(
                 "restart_returns_to_sample_state",
                 not updates2.get("items"),
-                {"updates_after_restart": len(updates2.get("items", [])), "note": "B0.1 reference service keeps state in memory"},
+                {
+                    "updates_after_restart": len(updates2.get("items", [])),
+                    "note": "demo store reset by start.sh --demo-reset (R2_DEMO_RESET), not by dropping a memory dict",
+                },
             )
             peers2 = non_loopback_sockets(server.process.pid)
             report["non_loopback_sockets_after_restart"] = peers2

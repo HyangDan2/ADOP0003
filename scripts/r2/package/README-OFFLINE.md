@@ -33,8 +33,12 @@ cd adop0003-r2-b01-<sha>-linux-x86_64-py312
 | --- | --- | --- |
 | `R2_PORT` | `8000` | 수신 포트 (호스트는 `127.0.0.1` 고정) |
 | `R2_DATA_HOME` | `<패키지>/var/r2` | 데이터 루트 |
-| `R2_DEMO_DB` | `<데이터>/demo/demo.sqlite3` | **합성(데모) DB** |
-| `R2_OPERATING_DB` | `<데이터>/amre.sqlite3` | 운영 DB (데모 모드에서는 열지 않음) |
+| `R2_DEMO_DB` | `<데이터>/demo/demo.sqlite3` | **합성(데모) DB** (fixture 원본) |
+| `R2_OPERATING_DB` | `<데이터>/ops/adop0003-r2-ops.sqlite3` | 운영 DB (데모 모드에서는 열지도 만들지도 않음) |
+
+제품 상태(입력한 단가·BOM·갱신 이력)는 같은 `demo/` 디렉터리의
+`adop0003-r2-demo.sqlite3`에 저장되며 재기동해도 유지됩니다.
+`./start.sh --demo-reset`은 fixture DB와 이 저장소를 함께 샘플 기준선으로 되돌립니다.
 
 화면: `http://127.0.0.1:8000/` · 계약 문서: `http://127.0.0.1:8000/api/v2/docs`
 

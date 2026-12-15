@@ -1,5 +1,5 @@
 {
-  "data_dir": "/tmp/adop0003-r2-restart-i2417mvt",
+  "data_dir": "/tmp/adop0003-r2-restart-xid_6v0h",
   "port": 8137,
   "runs": [
     {
@@ -8,7 +8,7 @@
       "staged_rows": 3,
       "affected_models": 3,
       "db_files_before_restart": {
-        "db": 634880,
+        "db": 647168,
         "wal": 0
       },
       "identical_after_restart": {
@@ -23,8 +23,8 @@
         "update_snapshot_totals": true,
         "learned_weights": true
       },
-      "model_trained_at_before": "2026-12-15T11:35:02.447746Z",
-      "model_trained_at_after": "2026-12-15T11:35:02.447746Z",
+      "model_trained_at_before": "2026-12-15T11:59:42.935978Z",
+      "model_trained_at_after": "2026-12-15T11:59:42.935978Z",
       "restore": {
         "status_kind": "restore",
         "restored_status": "rolled_back",
@@ -45,7 +45,7 @@
     }
   ],
   "database_files": {
-    "demo/adop0003-r2-demo.sqlite3": 655360
+    "demo/adop0003-r2-demo.sqlite3": 679936
   },
   "all_identical": true
 }

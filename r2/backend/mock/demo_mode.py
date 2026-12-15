@@ -159,9 +159,22 @@ def create_demo_app(
     )
     from ..api.app import create_app  # imported here so the CLI does not need FastAPI
 
-    app = create_app(dataset_path=mode.snapshot, serve_ui=serve_ui and web_dir is None)
+    # The product store lives under the same data home as the demo fixture DB
+    # (``<home>/demo/adop0003-r2-demo.sqlite3`` for demo mode), so ``--home`` moves
+    # both together. Whenever the fixture DB was (re)written — first use, stale
+    # schema, explicit ``--demo-reset`` — the store is re-seeded to the same
+    # baseline; a plain restart (``reuse``) keeps the committed history (AC-05/AC-09).
+    app = create_app(
+        dataset_path=mode.snapshot,
+        data_dir=mode.demo_dir.parent,
+        data_mode="demo",
+        demo_reset=mode.action != "reuse",
+        serve_ui=serve_ui and web_dir is None,
+    )
     app.state.demo_mode = mode.as_dict()
     app.state.dataset_path = str(mode.snapshot)
+    opened_store = app.state.store
+    app.state.product_store = str(opened_store.paths.database) if opened_store.paths else None
 
     if web_dir is not None:
         resolved = Path(web_dir).expanduser().resolve()
