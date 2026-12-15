@@ -39,13 +39,12 @@ import argparse
 import hashlib
 import json
 import os
-import shutil
 import sqlite3
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Iterator
+from typing import Any, Iterable
 
 FIXTURE_PATH = Path(__file__).with_name("fixtures") / "dataset.json"
 DB_SCHEMA_VERSION = "r2-demo-db-1"
