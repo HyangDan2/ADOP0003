@@ -15,3 +15,10 @@
 | OS 실기 | Windows/macOS 네이티브, 물리 폐쇄망 **NOT RUN**. Windows 포터블 2종 별도 발주; 빌드/검증 판정 분리. |
 
 Pickle의 807 백엔드·132 프런트엔드 및 통합/패키징 보고는 개발자 보고로 분리 인수했다; 전체 반복하지 않았다. [엔지니어 Closure](../docs/collaboration/pickle/ADOP0003-R11-CLOSURE-REPORT.md) · [R1.1 UAT Guide](../docs/collaboration/po/ADOP0003-R11-PO-UAT-GUIDE.md) · [원본 인계 및 Windows 오더](../docs/collaboration/po/PO-WORK_ORDER-20261215-001.md). 공식 Release/UAT 승인 문서가 아니다.
+
+## PR 교정 인수 업데이트 (2026-12-15)
+
+- [#1](https://github.com/HyangDan2/ADOP0003/pull/1) 조합 검색: 독립 SQLite 조합 모듈 30/30 PASS, 데이터/제품 코드 변경 없는 테스트 교정으로 feature 브랜치에 병합(`a9e200a`). `140` 문자열과 일치하는 범주 레벨 ID를 포함한 경우 및 제외한 경우를 각각 검증했다. 기존 검색 의미와 제품 핀은 유지한다.
+- [#2](https://github.com/HyangDan2/ADOP0003/pull/2) RLS 교정 후보 `6714a0124606886cc867bebfe0f645b952ace3b5`: 독립 가중 최소제곱 대조 48개에서 기존 15개 → 교정 48개 PASS(120–600행, 4–40열, λ 1/.95/.90/.82, 최대 계수 오차 2.182e−12). 변경 관련 테스트 102/102 PASS, 계약 13파일 불변. 수치 교정 인수, PR 병합 및 새 후보 지정은 보류한다.
+- 별도 비교 집계 결함: 발산한 SGD의 조건수가 `None`일 때 `run_controlled_comparison`이 TypeError로 종료됨을 기존/교정 코드 모두에서 직접 재현했다. [#2 국소 보완 지시](https://github.com/HyangDan2/ADOP0003/pull/2#issuecomment-7723729137): 비유한/없는 조건수는 rejected로 기록하고 다른 전략과 비교 보고서를 유지할 것. 변경된 적응 갱신 경로만 지연 전후 비교할 것.
+- Drive R1.1 원본 및 검증 번들, R1.0/R1.1 Windows ZIP은 이 확인 시점에 미수신. 기존 R1.0 Linux UAT 무영향. R1.1 전체 판정은 **HOLD / UAT READY 미선언** 유지. 공식 Release, main, 새 제품 핀 없음.
