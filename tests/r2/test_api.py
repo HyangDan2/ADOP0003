@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import csv
 import io
+import json
 
 import pytest
 from fastapi.testclient import TestClient
@@ -408,10 +409,12 @@ def importlib_relpath() -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def test_checksum_of_generated_dataset_is_stable():
-    from r2.backend.mock.generator import build_dataset
+def test_generated_dataset_is_deterministic_and_matches_the_committed_fixture():
+    from r2.backend.mock.generator import FIXTURE_PATH, build_dataset
 
     first = build_dataset()
     second = build_dataset()
     assert first == second
     assert len(first["observations"]) >= 1200
+    committed = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    assert committed == first, "r2/backend/mock/fixtures/dataset.json is stale — regenerate it"
