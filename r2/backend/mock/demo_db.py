@@ -673,7 +673,10 @@ def _insert_dataset(conn: sqlite3.Connection, dataset: dict[str, Any], *, action
             "seed": str(dataset["seed"]),
             "label": dataset["label"],
             "db_schema_version": DB_SCHEMA_VERSION,
-            "fixture_sha256": checksum,
+            # content hash: canonical JSON of the payload (order-independent)
+            "fixture_content_sha256": checksum,
+            # file hash: sha256 of the fixture file bytes the loader read
+            "fixture_file_sha256": sha256_file(source_path) if source_path.is_file() else "",
             "fixture_path": str(source_path),
             "loaded_at": loaded_at,
         }
@@ -980,10 +983,16 @@ def verify(path: str | Path | None = None, *, fixture_path: str | Path | None = 
         )
         check("schema_version", meta.get("db_schema_version") == DB_SCHEMA_VERSION, meta.get("db_schema_version"))
         check("origin_is_sample", meta.get("origin") == SAMPLE_ORIGIN, meta.get("origin"))
+        fixture_file = Path(fixture_path or FIXTURE_PATH)
         check(
             "fixture_checksum_matches_generated_fixture",
-            meta.get("fixture_sha256") == canonical_hash(load_fixture_json(fixture_path)),
-            {"db": meta.get("fixture_sha256"), "fixture": canonical_hash(expected)},
+            meta.get("fixture_content_sha256") == canonical_hash(expected),
+            {"db": meta.get("fixture_content_sha256"), "fixture": canonical_hash(expected)},
+        )
+        check(
+            "fixture_file_checksum_matches",
+            meta.get("fixture_file_sha256") == sha256_file(fixture_file),
+            {"db": meta.get("fixture_file_sha256"), "fixture": sha256_file(fixture_file)},
         )
         for key, minimum in REQUIRED_COUNTS.items():
             actual = counts.get(key, 0)

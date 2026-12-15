@@ -140,6 +140,14 @@ def assert_no_legacy(stage: Path) -> list[str]:
     return []
 
 
+def demodb_canonical_hash(fixture: Path) -> str:
+    """Content hash of the fixture payload (order-independent), matching the demo DB."""
+
+    payload = json.loads(fixture.read_text(encoding="utf-8"))
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def _requirement_names(path: Path) -> list[str]:
     names: list[str] = []
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -173,7 +181,8 @@ def write_manifest(stage: Path, info: dict) -> None:
         f"- Package: `{info['package']}.tar.gz`",
         f"- Built: {info['built_at']} ({info['build_platform']})",
         f"- Runtime: {info['runtime_requirements']}",
-        f"- Sample dataset: `{info['dataset_id']}` · fixture sha256 `{info['fixture_sha256']}`",
+        f"- Sample dataset: `{info['dataset_id']}` · fixture file sha256 `{info['fixture_file_sha256']}`"
+        f" · fixture content sha256 `{info['fixture_content_sha256']}`",
         "",
         "## Contents",
         "",
@@ -305,7 +314,8 @@ def build(
             "demo_db": "var/r2/demo/demo.sqlite3",
             "operating_db": "var/r2/amre.sqlite3",
             "dataset_id": fixture_payload["dataset_id"],
-            "fixture_sha256": sha256_file(fixture),
+            "fixture_file_sha256": sha256_file(fixture),
+            "fixture_content_sha256": demodb_canonical_hash(fixture),
             "app_paths": list(APP_PATHS),
             "excluded_legacy_paths": list(LEGACY_PATHS),
             "allowed_reuse": "R-07 method only (own R2 scripts, R1.x files unmodified)",
@@ -375,7 +385,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"sha256    {info['archive_sha256']}")
     print(f"files     {info['files']}")
     print(f"product   {info['product_sha']}")
-    print(f"dataset   {info['dataset_id']} (fixture {info['fixture_sha256'][:16]}…)")
+    print(f"dataset   {info['dataset_id']} (fixture file {info['fixture_file_sha256'][:16]}…)")
     print(f"wheels    {info['wheel_count']}")
     return 0
 

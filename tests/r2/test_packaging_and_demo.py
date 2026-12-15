@@ -89,7 +89,8 @@ def test_load_records_the_fixture_checksum_and_the_load_event(home: Path) -> Non
     meta = demo_db.status(home / "demo" / "demo.sqlite3")["dataset_meta"]
     assert meta["origin"] == "sample"
     assert meta["db_schema_version"] == demo_db.DB_SCHEMA_VERSION
-    assert meta["fixture_sha256"] == demo_db.canonical_hash(demo_db.load_fixture_json(FIXTURE))
+    assert meta["fixture_content_sha256"] == demo_db.canonical_hash(demo_db.load_fixture_json(FIXTURE))
+    assert meta["fixture_file_sha256"] == demo_db.sha256_file(FIXTURE)
     loads = demo_db.status(home / "demo" / "demo.sqlite3")["loads"]
     assert loads and loads[0]["action"] == "init"
 

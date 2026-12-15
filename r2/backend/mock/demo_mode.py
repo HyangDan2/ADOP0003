@@ -42,7 +42,8 @@ class DemoMode:
     operating_db: Path
     demo_dir: Path
     dataset_id: str
-    fixture_sha256: str
+    fixture_content_sha256: str
+    fixture_file_sha256: str
     snapshot_sha256: str
     db_sha256: str
     counts: dict[str, int]
@@ -58,7 +59,8 @@ class DemoMode:
             "operating_db": str(self.operating_db),
             "snapshot": str(self.snapshot),
             "dataset_id": self.dataset_id,
-            "fixture_sha256": self.fixture_sha256,
+            "fixture_content_sha256": self.fixture_content_sha256,
+            "fixture_file_sha256": self.fixture_file_sha256,
             "snapshot_sha256": self.snapshot_sha256,
             "db_sha256": self.db_sha256,
             "counts": self.counts,
@@ -111,7 +113,8 @@ def prepare(
         operating_db=paths.operating_db,
         demo_dir=paths.demo_dir,
         dataset_id=facts.get("dataset_meta", {}).get("dataset_id", "unknown"),
-        fixture_sha256=facts.get("dataset_meta", {}).get("fixture_sha256", ""),
+        fixture_content_sha256=facts.get("dataset_meta", {}).get("fixture_content_sha256", ""),
+        fixture_file_sha256=facts.get("dataset_meta", {}).get("fixture_file_sha256", ""),
         snapshot_sha256=demo_db.sha256_file(snapshot),
         db_sha256=facts.get("db_sha256", ""),
         counts=facts.get("counts", {}),
