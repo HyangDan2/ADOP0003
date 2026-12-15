@@ -1,0 +1,103 @@
+{
+ "checked_at": "2026-12-15T11:46:09+00:00",
+ "product_version": "R2 B0.1",
+ "base_url": "http://127.0.0.1:8123",
+ "checks": [
+  {
+   "check": "네 개 최상위 메뉴",
+   "ok": true,
+   "detail": "Dashboard, 부품 DB, 제품 모델, 갱신 이력"
+  },
+  {
+   "check": "대시보드 관리 부품 = API",
+   "ok": true,
+   "detail": "ui='100종' api=100"
+  },
+  {
+   "check": "대시보드 제품 모델 수 = API",
+   "ok": true,
+   "detail": "ui='8개'"
+  },
+  {
+   "check": "제품별 총재료비 막대 8개",
+   "ok": true,
+   "detail": "ui=8 api=8"
+  },
+  {
+   "check": "가격 갱신 후 영향 모델 표시",
+   "ok": true,
+   "detail": "ui affected=4"
+  },
+  {
+   "check": "최근 재료비 변동률이 채워짐",
+   "ok": true,
+   "detail": "ui='+5.3%'"
+  },
+  {
+   "check": "부품 목록 표시",
+   "ok": true,
+   "detail": "rows=20"
+  },
+  {
+   "check": "부품 검색 동작",
+   "ok": true,
+   "detail": "filtered=13 all=20"
+  },
+  {
+   "check": "사양·단가 테이블 표시",
+   "ok": true,
+   "detail": "cells=7"
+  },
+  {
+   "check": "가격 추이 표시",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "예상 가격 조회 결과",
+   "ok": true,
+   "detail": "221.87 KRW/EA"
+  },
+  {
+   "check": "제품 총재료비 = API",
+   "ok": true,
+   "detail": "ui='60,763원' api='60,763원'"
+  },
+  {
+   "check": "BOM 수량 변경 재계산",
+   "ok": true,
+   "detail": "BOM을 저장했습니다. 총재료비 60,763원 → 100,044원 이력 보기\n변경 취소(복원)"
+  },
+  {
+   "check": "갱신 이력 목록",
+   "ok": true,
+   "detail": "ui=2 api=2"
+  },
+  {
+   "check": "복원 버튼 존재",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "콘솔 오류 없음",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "실패한 요청 없음",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "passed": 17,
+ "total": 17,
+ "screenshots": [
+  "artifacts/shots-a2/gate-a-dashboard.png",
+  "artifacts/shots-a2/gate-a-dashboard-after-refresh.png",
+  "artifacts/shots-a2/gate-a-parts.png",
+  "artifacts/shots-a2/gate-a-products.png",
+  "artifacts/shots-a2/gate-a-updates.png"
+ ],
+ "console_errors": [],
+ "failed_requests": []
+}

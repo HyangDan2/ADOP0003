@@ -340,6 +340,72 @@ export interface BomLineInput {
   price_mode: 'auto' | 'fixed';
   fixed_unit_price?: number | null;
   fixed_currency?: string | null;
+  note?: string;
+}
+
+export interface PartCreatePayload {
+  code: string;
+  name: string;
+  category: string;
+  spec_definitions: {
+    key: string;
+    label: string;
+    value_type: SpecValueType;
+    unit?: string | null;
+    required: boolean;
+    options: string[];
+    min_value?: number | null;
+    max_value?: number | null;
+    sort_order: number;
+  }[];
+  default_currency: string;
+  default_price_unit: string;
+}
+
+export interface ImportRowError {
+  row: number;
+  column: string | null;
+  code: string;
+  message: string;
+}
+
+export interface PriceInputRowPayload {
+  part_code: string;
+  spec_values: Record<string, SpecValue>;
+  unit_price: number;
+  currency?: string | null;
+  price_unit?: string | null;
+  effective_from: string;
+  source?: string;
+  note?: string;
+}
+
+export interface BulkPriceResponse {
+  batch_id: string;
+  dry_run: boolean;
+  rows_read: number;
+  applied: number;
+  revised: number;
+  skipped_duplicates: number;
+  rejected: number;
+  errors: ImportRowError[];
+  affected: ProductCostDelta[];
+  update: UpdateEvent | null;
+}
+
+export interface RegisterPriceResult {
+  observation: SpecPriceRow;
+  superseded: SpecPriceRow | null;
+  quote_after: PriceQuote | null;
+  affected: ProductCostDelta[];
+  update: UpdateEvent;
+}
+
+export interface RestoreResult {
+  event: UpdateEvent;
+  restored_event: UpdateEvent;
+  affected: ProductCostDelta[];
+  skipped: string[];
 }
 
 const API = '/api/v2';
@@ -367,8 +433,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   dashboard: (modelId?: string) =>
-    request<DashboardResponse>(`/dashboard${modelId ? `?model_id=${encodeURIComponent(modelId)}` : ''}`),
-  parts: (params: { q?: string; category?: string; limit?: number; offset?: number; sort?: string }) => {
+    request<DashboardResponse>(`/dashboard${modelId ? `?model_id=${encodeURIComponent(modelId)}` : ''}`),  parts: (params: { q?: string; category?: string; limit?: number; offset?: number; sort?: string }) => {
     const search = new URLSearchParams();
     if (params.q) search.set('q', params.q);
     if (params.category) search.set('category', params.category);
@@ -396,11 +461,31 @@ export const api = {
       note?: string;
     },
   ) =>
-    request<{ observation: SpecPriceRow; affected: ProductCostDelta[] }>(
-      `/parts/${encodeURIComponent(partId)}/prices`,
-      { method: 'POST', body: JSON.stringify({ ...payload, source: 'manual' }) },
-    ),
+    request<RegisterPriceResult>(`/parts/${encodeURIComponent(partId)}/prices`, {
+      method: 'POST',
+      body: JSON.stringify({ ...payload, source: 'manual' }),
+    }),
+  createPart: (payload: PartCreatePayload) =>
+    request<Part>('/parts', { method: 'POST', body: JSON.stringify(payload) }),
+  bulkPrices: (rows: PriceInputRowPayload[], dryRun: boolean, source = 'manual') =>
+    request<BulkPriceResponse>('/prices/bulk', {
+      method: 'POST',
+      body: JSON.stringify({ rows, dry_run: dryRun, source }),
+    }),
+  importPrices: (format: 'csv' | 'xlsx', dataBase64: string, dryRun: boolean) =>
+    request<BulkPriceResponse>('/prices/import', {
+      method: 'POST',
+      body: JSON.stringify({ format, data_base64: dataBase64, dry_run: dryRun }),
+    }),
+  pricesExportUrl: () => `${API}/prices/export`,
   products: () => request<ProductListResponse>('/products?limit=50'),
+  createProduct: (payload: {
+    code: string;
+    name: string;
+    description: string;
+    currency: string;
+    lines: BomLineInput[];
+  }) => request<ProductDetailResponse>('/products', { method: 'POST', body: JSON.stringify(payload) }),
   productDetail: (productId: string) =>
     request<ProductDetailResponse>(`/products/${encodeURIComponent(productId)}`),
   saveBom: (productId: string, revision: number, lines: BomLineInput[]) =>
@@ -413,10 +498,10 @@ export const api = {
   updateDetail: (updateId: string) =>
     request<UpdateDetailResponse>(`/updates/${encodeURIComponent(updateId)}`),
   restore: (updateId: string, reason: string) =>
-    request<{ event: UpdateEvent; affected: ProductCostDelta[] }>(
-      `/updates/${encodeURIComponent(updateId)}/restore`,
-      { method: 'POST', body: JSON.stringify({ reason }) },
-    ),
+    request<RestoreResult>(`/updates/${encodeURIComponent(updateId)}/restore`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
   scenarios: () => request<ScenarioListResponse>('/scenarios'),
   stageScenario: (scenarioId: string) =>
     request<StageResult>(`/scenarios/${encodeURIComponent(scenarioId)}/stage`, { method: 'POST' }),
