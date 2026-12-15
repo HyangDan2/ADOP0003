@@ -86,7 +86,7 @@ r2/backend/storage/
    - `test_demo_reset_restores_the_sample_state` : 사용한 demo DB를 샘플 초기화(`R2_DEMO_RESET`)해도 참조 무결성 오류 없이 기준 상태로 복귀
 2. **실제 프로세스 2회 기동** — `r2/docs/evidence/storage_restart_check.py` → `r2/docs/evidence/storage-restart-evidence.json`
    - uvicorn을 실제로 띄워 `가격 등록 → S-01 대기 → 가격 갱신(UPD-…-002, 영향 3모델)` 후 SIGTERM, 같은 데이터 디렉터리로 재기동.
-   - 재기동 후 동일: 데이터셋 카운트, 제품 총액, 갱신 이력, 가격표, 제품 라인 단가/근거, 대시보드 KPI·제품별 총액, 스냅샷 총액, 학습 가중치(`trained_at` 2026-12-15T11:30:43.694891Z 동일). 복원 후 총액은 갱신 전 값과 일치(갱신 후 값과는 다름).
+   - 재기동 후 동일: 데이터셋 카운트, 제품 총액, 갱신 이력, 가격표, 제품 라인 단가/근거, 대시보드 KPI·제품별 총액, 스냅샷 총액, 학습 가중치(`trained_at` 값이 재기동 전과 동일 — 재학습했다면 값이 바뀜). 복원 후 총액은 갱신 전 값과 일치(갱신 후 값과는 다름).
 
 ## 6. 재사용 (R-01/R-02/R-03)와 금지 사항
 
