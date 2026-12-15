@@ -184,6 +184,28 @@ def db_counts(path: Path) -> dict[str, int]:
         conn.close()
 
 
+def demo_db_status(path: Path) -> dict[str, Any]:
+    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    try:
+        return {
+            "loads": [
+                dict(row)
+                for row in conn.execute(
+                    "SELECT action, loaded_at, parts, observations FROM demo_load_log ORDER BY load_id DESC LIMIT 5"
+                )
+            ]
+        }
+    finally:
+        conn.close()
+
+
+def free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
 def db_meta(path: Path) -> dict[str, str]:
     conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     try:
@@ -201,6 +223,8 @@ class Server:
         self.guard_log = guard_log
         self.process: subprocess.Popen | None = None
         self.log_handle = None
+        self.served_by_us = False
+        self.start_detail = ""
         self.base = f"http://127.0.0.1:{port}"
 
     def environment(self) -> dict[str, str]:
@@ -237,16 +261,33 @@ class Server:
             stderr=subprocess.STDOUT,
         )
         deadline = time.time() + 90
+        answered = False
         while time.time() < deadline:
             if self.process.poll() is not None:
+                self.start_detail = f"process exited with {self.process.returncode}"
                 return False
             try:
                 status, _ = http_status(f"{self.base}/api/v2/meta/health", timeout=2)
                 if status == 200:
-                    return True
+                    answered = True
+                    break
             except (urllib.error.URLError, OSError, TimeoutError):
                 pass
             time.sleep(0.5)
+        if not answered:
+            self.start_detail = "health endpoint did not answer within 90s"
+            return False
+        # The port could be answered by another process on this host; only trust it when
+        # our own process logged the request (its access log is the proof).
+        proof_deadline = time.time() + 10
+        while time.time() < proof_deadline:
+            self.log_handle.flush()
+            text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.is_file() else ""
+            if "GET /api/v2/meta/health" in text:
+                self.served_by_us = True
+                return True
+            time.sleep(0.5)
+        self.start_detail = "health was answered but not by this package's process (access log has no request)"
         return False
 
     def stop(self) -> None:
@@ -288,8 +329,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Verify an ADOP0003 R2 B0.1 offline bundle")
     parser.add_argument("--archive", required=True)
     parser.add_argument("--evidence", required=True)
-    parser.add_argument("--port", type=int, default=8123)
+    parser.add_argument("--port", type=int, default=0, help="loopback port (0 picks a free one)")
     args = parser.parse_args(argv)
+    if args.port == 0:
+        args.port = free_port()
 
     archive = Path(args.archive).expanduser().resolve()
     evidence = Path(args.evidence).expanduser().resolve()
@@ -369,7 +412,12 @@ def main(argv: list[str] | None = None) -> int:
 
     # --- start (run 1) ----------------------------------------------------------------
     started = server.start("1")
-    check("server_started", started, f"{server.base}/ (pid {server.process.pid if server.process else '-'})")
+    check(
+        "server_started",
+        started,
+        server.start_detail or f"{server.base}/ (pid {server.process.pid if server.process else '-'})",
+    )
+    check("health_answered_by_this_package", server.served_by_us, {"pid": server.process.pid if server.process else None})
     if not started:
         facts["server_log"] = (logs / "server-1.log").read_text(errors="replace")[-4000:]
         server.stop()
@@ -410,10 +458,17 @@ def main(argv: list[str] | None = None) -> int:
         )
         meta = db_meta(demo_db) if demo_db.is_file() else {}
         report["demo_db_meta"] = meta
+        status_payload = demo_db_status(demo_db) if demo_db.is_file() else {}
         check(
             "demo_db_is_the_fixture",
-            meta.get("origin") == "sample" and meta.get("dataset_id") == rc_info.get("dataset_id"),
-            {"dataset_id": meta.get("dataset_id"), "loaded_at": meta.get("loaded_at"), "action": meta.get("loaded_at")},
+            meta.get("origin") == "sample"
+            and meta.get("dataset_id") == rc_info.get("dataset_id")
+            and (status_payload.get("loads") or [{}])[0].get("action") == "init",
+            {
+                "dataset_id": meta.get("dataset_id"),
+                "loaded_at": meta.get("loaded_at"),
+                "loads": status_payload.get("loads"),
+            },
         )
         check(
             "demo_and_operating_paths_separate",
@@ -428,12 +483,13 @@ def main(argv: list[str] | None = None) -> int:
         dashboard = http_json(f"{server.base}/api/v2/dashboard")
         report["dashboard"] = {key: dashboard[key] for key in dashboard if key != "observation_trend"}
         summary = dashboard.get("summary", {})
-        total_parts = (summary.get("kpis") or summary).get("part_count") if isinstance(summary, dict) else None
         check("dashboard_served", bool(dashboard.get("product_costs")), {"products": len(dashboard.get("product_costs", []))})
         check(
             "dashboard_matches_health",
-            (dashboard.get("summary") or {}).get("kpis", {}).get("part_count") in (None, 100),
-            (dashboard.get("summary") or {}).get("kpis"),
+            summary.get("managed_parts") == dataset.get("parts")
+            and summary.get("product_models") == dataset.get("product_models")
+            and summary.get("price_observations") == dataset.get("price_observations"),
+            {"dashboard": summary, "health": {key: dataset.get(key) for key in ("parts", "product_models", "price_observations")}},
         )
 
         parts_page = http_json(f"{server.base}/api/v2/parts?limit=200")
