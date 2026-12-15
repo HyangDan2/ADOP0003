@@ -17,18 +17,31 @@ work order makes contractual:
 
 from __future__ import annotations
 
+import random
+from typing import Any
+
 import numpy as np
 import pytest
 
 from backend.core.contracts.dto import (
+    CombinationGenerateRequest,
     CombinationQuery,
+    FactorCreate,
+    FactorLevelInput,
     FitModelRequest,
+    MeasurementCreate,
     MeasurementQuery,
     MeasurementUpdate,
+    ProjectCreate,
+    ResponseCreate,
     SnapshotCreateRequest,
     UpdateRequest,
 )
+from backend.core.contracts.entities import NumericRange
 from backend.core.contracts.enums import (
+    ConstraintType,
+    FactorType,
+    GenerationStrategy,
     JobStatus,
     JobStep,
     ModelLifecycleStatus,
@@ -188,6 +201,159 @@ def test_rls_coefficients_are_the_replayed_least_squares_solution(linear_engine)
         }
         actual = np.asarray([model.coefficients.intercept[response_id]] + [terms[column] for column in basis.columns])
         assert float(np.max(np.abs(actual - beta))) <= 1e-9
+
+
+def _shuffled_forgetting_project(data: Any, *, seed: int = 11) -> Any:
+    """A 128-row project measured in a shuffled order (two 8-level factors, one flag).
+
+    The size is what matters: the covariance-form recursion lost positive definiteness
+    after 84–87 rows at λ=0.90, so a stream shorter than that could not reproduce the
+    correction order's failure end to end.
+    """
+
+    project = data.create_project(ProjectCreate(name="forgetting-rls", description="rls"))
+    levels = [float(value) for value in range(8)]
+    x = data.define_factor(
+        project.project_id,
+        FactorCreate(
+            name="x",
+            factor_type=FactorType.CONTINUOUS,
+            range=NumericRange(min=0.0, max=7.0),
+            discrete_values=levels,
+        ),
+    )
+    y = data.define_factor(
+        project.project_id,
+        FactorCreate(
+            name="y",
+            factor_type=FactorType.CONTINUOUS,
+            range=NumericRange(min=0.0, max=7.0),
+            discrete_values=levels,
+        ),
+    )
+    mode = data.define_factor(
+        project.project_id,
+        FactorCreate(
+            name="mode",
+            factor_type=FactorType.CATEGORICAL,
+            levels=[FactorLevelInput(label="a"), FactorLevelInput(label="b")],
+        ),
+    )
+    response = data.define_response(
+        project.project_id,
+        ResponseCreate(
+            name="z",
+            display_name="Z",
+            constraint_type=ConstraintType.CONTINUOUS,
+            min_value=0.0,
+            max_value=100.0,
+        ),
+    )
+    data.generate_combinations(
+        project.project_id,
+        CombinationGenerateRequest(
+            strategy=GenerationStrategy.FULL_FACTORIAL, max_combinations=200
+        ),
+    )
+    combinations = data.query_combinations(
+        project.project_id, CombinationQuery(limit=500)
+    ).items
+    level_b = mode.levels[1].level_id
+    # sort first: the mock store's insertion ids are random, and the stream order (and so
+    # the noise draw and the shuffle) must not depend on them
+    combinations = sorted(
+        combinations,
+        key=lambda item: (
+            float(item.factor_values[x.factor_id]),
+            float(item.factor_values[y.factor_id]),
+            str(item.factor_values[mode.factor_id]),
+        ),
+    )
+    rng = random.Random(seed)
+    order = list(combinations)
+    rng.shuffle(order)
+    for index, combination in enumerate(order):
+        value = (
+            10.0
+            + 2.0 * float(combination.factor_values[x.factor_id])
+            + 3.0 * float(combination.factor_values[y.factor_id])
+            + (5.0 if combination.factor_values[mode.factor_id] == level_b else 0.0)
+            + rng.uniform(-0.05, 0.05)
+        )
+        data.register_measurement(
+            combination.combination_id,
+            MeasurementCreate(
+                response_id=response.response_id,
+                value=value,
+                timestamp=f"2026-12-01T00:{index // 60:02d}:{index % 60:02d}+00:00",
+            ),
+        )
+    return project
+
+
+def test_a_forgetting_rls_job_is_not_discarded_as_diverged(parts, state_path) -> None:
+    """PO-CORRECTION_ORDER-20261215-002: λ < 1 on well conditioned data is not a divergence.
+
+    Before the correction this job fell back with ``the run diverged (recursive update
+    lost a positive definite denominator)`` at row 84 of ``rows_used``: the requested
+    strategy was never evaluated on its own merits. After it, the same request records a
+    clean numerical block, and any fallback is the designed accuracy criterion.
+    """
+
+    data, regression = parts
+    project = _shuffled_forgetting_project(data)
+    engine = AdaptiveLearningEngine(data, regression, state_path=state_path)
+    project_id = project.project_id
+    boot = engine.request_update(project_id, UpdateRequest(auto_promote=True, notes="bootstrap"))
+    assert engine.train_candidate(boot.job_id).status is JobStatus.SUCCEEDED
+
+    _job, finished = _run(
+        engine,
+        project_id,
+        strategy=UpdateStrategy.RLS,
+        forgetting_factor=0.90,
+        auto_promote=True,
+    )
+    assert finished.status is JobStatus.SUCCEEDED
+    evidence = _job_step(finished, JobStep.TRAIN_CANDIDATE).detail["strategy"]
+    assert evidence["rows_used"] == 128
+    numerical = evidence["numerical"]
+    assert numerical["diverged"] is False, numerical["message"]
+    assert numerical["condition_number_finite"] is True
+    assert numerical["rank_deficient"] is False
+    assert numerical["recursion_delta"] is not None
+    if evidence["fallback"]:
+        # a real forgetting estimator on stationary data may lose the accuracy bound; that
+        # is a decision about accuracy, never a numerical failure dressed up as one
+        assert "accuracy" in evidence["fallback_reason"]
+        assert "diverged" not in evidence["fallback_reason"]
+
+
+def test_a_forgetting_rls_job_that_wins_promotes_its_own_model(parts, state_path) -> None:
+    """With a factor the accuracy bound accepts, the RLS model is the promoted candidate."""
+
+    data, regression = parts
+    project = _shuffled_forgetting_project(data, seed=11)
+    engine = AdaptiveLearningEngine(data, regression, state_path=state_path)
+    project_id = project.project_id
+    boot = engine.request_update(project_id, UpdateRequest(auto_promote=True, notes="bootstrap"))
+    assert engine.train_candidate(boot.job_id).status is JobStatus.SUCCEEDED
+
+    _job, finished = _run(
+        engine,
+        project_id,
+        strategy=UpdateStrategy.RLS,
+        forgetting_factor=0.99,
+        auto_promote=True,
+    )
+    evidence = _job_step(finished, JobStep.TRAIN_CANDIDATE).detail["strategy"]
+    assert evidence["fallback"] is False, evidence.get("fallback_reason")
+    model = engine.regression.get_model(finished.candidate_model_id)
+    assert model.update_strategy == UpdateStrategy.RLS.value
+    assert model.training_diagnostics["numerical"]["diverged"] is False
+    events = [item["event_type"] for item in engine.get_change_history(project_id)]
+    assert "UPDATE_STRATEGY_FALLBACK" not in events
+    assert "STRATEGY_CANDIDATE_CREATED" in events
 
 
 def test_windowed_with_the_whole_history_matches_the_reference(linear_engine) -> None:
