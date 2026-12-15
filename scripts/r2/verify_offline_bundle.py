@@ -502,22 +502,42 @@ def main(argv: list[str] | None = None) -> int:
         check("three_scenarios_available", scenario_ids == ["S-01", "S-02", "S-03"], scenario_ids)
 
         # --- core flow: sample price update → affected models only → restore ----------
-        product_ids = ["PM-001", "PM-002", "PM-005", "PM-008"]
-        before = {
-            product_id: http_json(f"{server.base}/api/v2/products/{product_id}")["cost"]["total_material_cost"]
+        product_ids = [row["product_model_id"] for row in products_page.get("items", [])]
+        product_costs = lambda: {  # noqa: E731 - tidy evidence capture
+            product_id: http_json(f"{server.base}/api/v2/products/{product_id}")["cost"]
             for product_id in product_ids
         }
+        costs_before = product_costs()
+        before = {product_id: cost["total_material_cost"] for product_id, cost in costs_before.items()}
+        check(
+            "incomplete_models_have_no_total",
+            all(
+                cost["total_material_cost"] is None
+                for cost in costs_before.values()
+                if cost["completeness"] != "complete"
+            )
+            and sum(1 for cost in costs_before.values() if cost["completeness"] == "complete") >= 6,
+            {
+                product_id: [cost["completeness"], cost["total_material_cost"]]
+                for product_id, cost in costs_before.items()
+            },
+        )
         staged = http_json(f"{server.base}/api/v2/scenarios/S-01/stage", method="POST")
         check("scenario_staged", staged.get("staged", 0) >= 1 and staged.get("rejected") == 0, staged)
         refreshed = http_json(f"{server.base}/api/v2/pricing/refresh", method="POST")
         affected = [row["product_model_id"] for row in refreshed.get("affected", [])]
-        after = {
-            product_id: http_json(f"{server.base}/api/v2/products/{product_id}")["cost"]["total_material_cost"]
-            for product_id in product_ids
-        }
+        after = {product_id: cost["total_material_cost"] for product_id, cost in product_costs().items()}
         report["price_update"] = {"before": before, "after": after, "affected": affected}
-        moved = [product_id for product_id in product_ids if after[product_id] not in (None, before[product_id])]
-        unchanged = [product_id for product_id in product_ids if product_id not in affected]
+        moved = [
+            product_id
+            for product_id in product_ids
+            if after[product_id] is not None and after[product_id] != before[product_id]
+        ]
+        unchanged = [
+            product_id
+            for product_id in product_ids
+            if product_id not in affected and after[product_id] is not None
+        ]
         check("price_update_changed_related_models", len(moved) >= 2, {"moved": moved, "affected": affected})
         check(
             "affected_models_are_the_ones_that_moved",
@@ -526,7 +546,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         check(
             "unrelated_model_total_unchanged",
-            all(after[product_id] == before[product_id] for product_id in unchanged),
+            len(unchanged) >= 2 and all(after[product_id] == before[product_id] for product_id in unchanged),
             {product_id: [before[product_id], after[product_id]] for product_id in unchanged},
         )
         updates = http_json(f"{server.base}/api/v2/updates")
@@ -537,14 +557,32 @@ def main(argv: list[str] | None = None) -> int:
             {"update_id": event.get("update_id"), "kind": event.get("kind")},
         )
         restored = http_json(f"{server.base}/api/v2/updates/{event.get('update_id')}/restore", method="POST")
-        after_restore = {
-            product_id: http_json(f"{server.base}/api/v2/products/{product_id}")["cost"]["total_material_cost"]
-            for product_id in product_ids
-        }
+        after_restore = {product_id: cost["total_material_cost"] for product_id, cost in product_costs().items()}
         check(
             "restore_returns_previous_totals",
             after_restore == before,
             {"before": before, "after_restore": after_restore, "restore_event": restored.get("event", {}).get("update_id")},
+        )
+
+        # --- S-03: registering the missing price completes the blocked model ---------
+        blocked = [pid for pid, cost in costs_before.items() if cost["completeness"] != "complete"]
+        staged3 = http_json(f"{server.base}/api/v2/scenarios/S-03/stage", method="POST")
+        http_json(f"{server.base}/api/v2/pricing/refresh", method="POST")
+        completed = {
+            pid: http_json(f"{server.base}/api/v2/products/{pid}")["cost"] for pid in blocked
+        }
+        report["missing_price_scenario"] = {
+            pid: [cost["completeness"], cost["total_material_cost"]] for pid, cost in completed.items()
+        }
+        check(
+            "missing_price_scenario_completes_the_blocked_model",
+            bool(blocked)
+            and staged3.get("staged", 0) >= 1
+            and any(
+                cost["completeness"] == "complete" and cost["total_material_cost"] is not None
+                for cost in completed.values()
+            ),
+            {"blocked_before": blocked, "staged": staged3.get("staged"), "after": report["missing_price_scenario"]},
         )
 
         # --- UI on the same origin ----------------------------------------------------
@@ -621,8 +659,14 @@ def main(argv: list[str] | None = None) -> int:
     check("network_guard_active", guard_started, {"log": str(guard_log)})
     check("no_successful_outbound_attempt", denied == 0, {"denied_attempts": denied})
 
-    ui_headless = shutil.which("playwright") is not None
-    check("ui_headless_interaction", ui_headless, "NOT RUN: headless browser not used on this host (UI 17/17 at Gate A)", warn=not ui_headless)
+    check(
+        "ui_headless_interaction",
+        False,
+        "NOT RUN: headless Chromium cannot start on this verification host (missing system libs such as "
+        "libnspr4). Static UI serving is verified above; screen interaction evidence stays with Gate A "
+        "(17/17) and is re-run at Gate C/D on a UI-capable host.",
+        warn=True,
+    )
 
     _write(evidence / "verify-report.json", report)
     return _finish(evidence, facts)
