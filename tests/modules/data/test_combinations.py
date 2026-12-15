@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import pytest
 
 from backend.core.contracts.dto import (
@@ -10,9 +12,11 @@ from backend.core.contracts.dto import (
     CombinationQuery,
     CombinationUpdate,
     FactorCreate,
+    FactorLevelInput,
     ProjectCreate,
     ResponseCreate,
 )
+from backend.core.contracts.entities import Combination
 from backend.core.contracts.enums import ExclusionStatus, FactorType, GenerationStrategy
 from backend.core.contracts.errors import ConflictError, ValidationError
 from backend.core.contracts.ids import ID_REGEX, combination_id as derive_combination_id
@@ -332,31 +336,99 @@ class TestCustomAndQuery:
         assert len(last.items) == 2
         assert last.has_more is False
 
-    def test_search_matches_level_label_and_value(self, engine, project, design) -> None:
-        labels = {level.level_id: level.label for level in project.grade.levels}
-        by_label = engine.query_combinations(
-            project.project_id, CombinationQuery(search="B", limit=500)
-        )
-        assert by_label.total >= 6
-        assert any(
-            labels[combination.factor_values[project.grade.factor_id]] == "B"
-            for combination in by_label.items
-        )
-        for combination in by_label.items:
-            haystack = [combination.combination_id] + [
-                labels.get(value, str(value)) for value in combination.factor_values.values()
-            ]
-            assert any("b" in str(item).lower() for item in haystack)
+    def test_search_matches_numeric_value_without_id_collision(self, engine) -> None:
+        # Fixed level ids keep the numeric search isolated: nothing stored for this
+        # project contains "140" except the numeric value 140.0 of the temp factor.
+        design = build_search_design(engine)
+        assert not any("140" in level_id for level_id in design.labels)
+        assert len(design.combinations) == 12
+
+        hot = {
+            combination.combination_id
+            for combination in design.combinations
+            if combination.factor_values[design.temp_id] == 140.0
+        }
+        assert len(hot) == 4
 
         by_value = engine.query_combinations(
-            project.project_id, CombinationQuery(search="140", limit=500)
+            design.project_id, CombinationQuery(search="140", limit=500)
         )
-        assert by_value.total >= 4
-        assert all(
-            combination.factor_values[project.temp.factor_id] == 140.0
+        matched = {combination.combination_id for combination in by_value.items}
+        expected = {
+            combination.combination_id
+            for combination in design.combinations
+            if combination.factor_values[design.temp_id] == 140.0
             or "140" in combination.combination_id
-            for combination in by_value.items
+        }
+        # Exactly the rows holding 140 degrees, plus any row whose opaque derived id
+        # happens to contain "140" (the id is part of the documented search haystack).
+        assert matched == expected
+        assert hot <= matched
+        assert by_value.total == len(matched)
+
+        by_label = engine.query_combinations(
+            design.project_id, CombinationQuery(search="B", limit=500)
         )
+        label_b = {
+            combination.combination_id
+            for combination in design.combinations
+            if design.labels[combination.factor_values[design.grade_id]] == "B"
+        }
+        assert len(label_b) == 6
+        # Every level-B row is found through its label.
+        assert label_b <= {combination.combination_id for combination in by_label.items}
+        # Every "cmb_" id carries a leading "b", so a label search also returns rows
+        # matched by their id alone; such a row must be an id match and nothing else.
+        for combination in by_label.items:
+            if combination.combination_id in label_b:
+                continue
+            assert "b" in combination.combination_id.lower()
+
+    def test_search_matches_level_id_containing_search_text(self, engine) -> None:
+        # A categorical level id that contains "140" is matched by design: the search
+        # haystack includes the stored value text, which is the level id.
+        level_a = "lvl_14000000000000000001"
+        design = build_search_design(
+            engine, grade_level_ids=(level_a, "lvl_00000000000000000002")
+        )
+        assert design.labels[level_a] == "A"
+        assert len(design.combinations) == 12
+
+        temp_hits = {
+            combination.combination_id
+            for combination in design.combinations
+            if combination.factor_values[design.temp_id] == 140.0
+        }
+        level_hits = {
+            combination.combination_id
+            for combination in design.combinations
+            if combination.factor_values[design.grade_id] == level_a
+        }
+        assert len(temp_hits) == 4
+        assert len(level_hits) == 6
+
+        by_value = engine.query_combinations(
+            design.project_id, CombinationQuery(search="140", limit=500)
+        )
+        matched = {combination.combination_id for combination in by_value.items}
+        assert matched == temp_hits | level_hits | {
+            combination.combination_id
+            for combination in design.combinations
+            if "140" in combination.combination_id
+        }
+        assert by_value.total == len(matched)
+        assert temp_hits <= matched and level_hits <= matched
+
+        # The rows that come in only through the level id are the grade-A rows below
+        # 140 degrees: two temperatures times two ratios. The temperature values are
+        # not narrowed to a numeric 140 match.
+        level_only = level_hits - temp_hits
+        assert len(level_only) == 4
+        assert {
+            combination.factor_values[design.temp_id]
+            for combination in by_value.items
+            if combination.combination_id in level_only
+        } == {100.0, 120.0}
 
     def test_filter_by_exclusion_status(self, engine, project, design) -> None:
         engine.update_combination(
@@ -398,6 +470,80 @@ class TestCustomAndQuery:
         engine.define_response(other.project_id, ResponseCreate(name="y"))
         engine.generate_combinations(other.project_id, CombinationGenerateRequest())
         assert engine.query_combinations(project.project_id, CombinationQuery()).total == 0
+
+
+@dataclass
+class SearchDesign:
+    """3 factors (2 continuous, 1 categorical) and 12 combinations with pinned ids."""
+
+    project_id: str
+    temp_id: str
+    grade_id: str
+    labels: dict[str, str]
+    combinations: list[Combination]
+
+
+DEFAULT_GRADE_LEVEL_IDS: tuple[str, str] = (
+    "lvl_00000000000000000001",
+    "lvl_00000000000000000002",
+)
+
+
+def build_search_design(
+    engine,  # type: ignore[no-untyped-def]
+    *,
+    grade_level_ids: tuple[str, str] = DEFAULT_GRADE_LEVEL_IDS,
+) -> SearchDesign:
+    """Build the searchable design with explicit categorical level ids.
+
+    Level ids are normally drawn at random, so whether an id happens to contain a
+    given search text changes from run to run. Pinning them here keeps every search
+    assertion exact instead of depending on that draw.
+    """
+    project = engine.create_project(ProjectCreate(name="search design"))
+    temp = engine.define_factor(
+        project.project_id,
+        FactorCreate(
+            name="temp",
+            factor_type=FactorType.CONTINUOUS,
+            range={"min": 100.0, "max": 140.0, "step": 20.0},
+            discrete_values=[100.0, 120.0, 140.0],
+            order=0,
+        ),
+    )
+    engine.define_factor(
+        project.project_id,
+        FactorCreate(
+            name="ratio",
+            factor_type=FactorType.CONTINUOUS,
+            range={"min": 1.0, "max": 3.0, "step": 0.5},
+            discrete_values=[1.0, 2.0],
+            order=1,
+        ),
+    )
+    grade = engine.define_factor(
+        project.project_id,
+        FactorCreate(
+            name="grade",
+            factor_type=FactorType.CATEGORICAL,
+            levels=[
+                FactorLevelInput(level_id=grade_level_ids[0], label="A", order=0),
+                FactorLevelInput(level_id=grade_level_ids[1], label="B", order=1),
+            ],
+            order=2,
+        ),
+    )
+    engine.define_response(project.project_id, ResponseCreate(name="strength", order=0))
+    result = engine.generate_combinations(
+        project.project_id, CombinationGenerateRequest(max_combinations=500)
+    )
+    return SearchDesign(
+        project_id=project.project_id,
+        temp_id=temp.factor_id,
+        grade_id=grade.factor_id,
+        labels={level.level_id: level.label for level in grade.levels},
+        combinations=list(result.created),
+    )
 
 
 def result_unique(combinations) -> bool:  # type: ignore[no-untyped-def]
