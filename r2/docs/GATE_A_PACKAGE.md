@@ -12,7 +12,7 @@
 | A1 | Schema & API contract | `r2/backend/core/contracts/` (entity·DTO·enum·version), `r2/docs/openapi-r2-b01.json` (23 paths/26 ops), `r2/docs/SCHEMA_AND_API_CONTRACT.md` | `pytest tests/r2/test_contracts.py` **21 passed** · OpenAPI export 결정적 |
 | A2 | Spec / Unit-price / BOM 경계 정의 | `r2/docs/DOMAIN_BOUNDARIES.md` (경계 규칙 B-01~B-15, Cost Ratio 미산출 근거, 미결 정책 6건) | 계약 불변식 테스트로 강제 · 무단 통화/단위 환산 422 확인 |
 | A3 | 4-screen prototype | `r2/frontend/` (Dashboard · 부품 DB · 제품 모델 · 갱신 이력), 캡처 `r2/docs/screenshots/`, `r2/docs/UX_PROTOTYPE.md` | `tsc --noEmit` **PASS** · `vite build` **PASS** · 헤드리스 스모크 **17/17 PASS** |
-| A4 | Data-isolation & mock plan | `r2/backend/mock/generator.py` + `fixtures/dataset.json`, `r2/docs/DATA_ISOLATION_AND_MOCK_PLAN.md` | 부품 **100** · 실적 **1,224**(유효 1,221) · 모델 **8** · 시나리오 **3** · 생성 결정적(동일 바이트) |
+| A4 | Data-isolation & mock plan | `r2/backend/mock/generator.py` + `fixtures/dataset.json`, `r2/docs/DATA_ISOLATION_AND_MOCK_PLAN.md` | 부품 **100** · 실적 **1,224**(유효 1,221) · 모델 **8** · BOM **46** · 시나리오 **3** · 생성 결정적(커밋본 = 생성기 출력) |
 | A5 | Reusable-engine inventory | `r2/docs/REUSABLE_ENGINE_INVENTORY.md` (`20e96fc` 고정, 적격 7건·조건부 4건·제외 6건) | 관련 R1.0 테스트 재실행 **89 passed** |
 | A6 | Acceptance mapping AC-01~15 | `r2/docs/ACCEPTANCE_MAPPING.md` | AC-01~14 **VERIFIED(A)** · AC-15 **NOT RUN** |
 

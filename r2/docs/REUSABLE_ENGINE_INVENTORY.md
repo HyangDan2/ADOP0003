@@ -2,7 +2,8 @@
 
 - 재사용 기준 SHA: **`20e96fc8af5ed12cb0ef2cddc75813f50e07d953`** (branch `uat-r1.0-20e96fc`, R1.0 제품 후보, 동결)
 - 오더 제약: `20e96fc`의 **독립 검증된 SQLite 및 적격 인프라만** 재사용 목록에 올리고, 그 외에는 핀된 SHA와 근거를 제시
-- 이력: `backend/`·`tests/`는 `20e96fc`와 **동일**(`git diff 20e96fc -- backend tests` = 변경 0). 따라서 아래 수치·테스트는 Gate D에서 검증된 그 트리 그대로입니다.
+- 이력: R1.x `backend/`·`tests/`(R2 신규 `tests/r2/` 제외)는 `20e96fc`와 **동일**
+  (`git diff 20e96fc HEAD -- backend tests ':!tests/r2'` = 변경 0). 따라서 아래 수치·테스트는 Gate D에서 검증된 그 트리 그대로입니다.
 - 재검증(이번 Gate A에서 부분 재실행): `python3 -m pytest tests/modules/data/test_persistence_concurrency.py tests/modules/data/test_snapshots_history.py tests/modules/data/test_import_export.py tests/modules/regression/test_algorithms.py tests/modules/regression/test_features.py` → **89 passed** (1.68s)
 
 ## 1. 적격 자산 (재사용 목록)
@@ -52,7 +53,7 @@
 ```bash
 cd /workspace/repos/ADOP0003
 git rev-parse 20e96fc            # 20e96fc8af5ed12cb0ef2cddc75813f50e07d953
-git diff --stat 20e96fc -- backend tests   # (빈 출력 = 동일)
+git diff --stat 20e96fc HEAD -- backend tests ':!tests/r2'   # (빈 출력 = 동일)
 python3 -m pytest tests/modules/data/test_persistence_concurrency.py \
                  tests/modules/data/test_snapshots_history.py \
                  tests/modules/data/test_import_export.py \
