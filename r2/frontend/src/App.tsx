@@ -44,13 +44,22 @@ export default function App() {
   const body = useMemo(() => {
     switch (screen) {
       case 'parts':
-        return <PartsScreen partId={partId} onSelectPart={setPartId} onChanged={bump} version={version} />;
+        return (
+          <PartsScreen
+            partId={partId}
+            onSelectPart={setPartId}
+            onChanged={bump}
+            onOpenUpdates={() => setScreen('updates')}
+            version={version}
+          />
+        );
       case 'products':
         return (
           <ProductsScreen
             productId={productId}
             onSelectProduct={setProductId}
             onChanged={bump}
+            onOpenUpdates={() => setScreen('updates')}
             version={version}
           />
         );
@@ -58,7 +67,13 @@ export default function App() {
         return <UpdatesScreen onChanged={bump} version={version} />;
       default:
         return (
-          <DashboardScreen onOpenPart={openPart} onOpenProduct={openProduct} onChanged={bump} version={version} />
+          <DashboardScreen
+            onOpenPart={openPart}
+            onOpenProduct={openProduct}
+            onOpenUpdates={() => setScreen('updates')}
+            onChanged={bump}
+            version={version}
+          />
         );
     }
   }, [screen, partId, productId, version, bump, openPart, openProduct]);

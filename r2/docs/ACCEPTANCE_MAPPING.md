@@ -3,6 +3,7 @@
 - Gate A의 인수 조건 매핑입니다. **Gate A에서 실제로 실행한 것**과 **Gate C에서 실행할 것**을 분리해 표기합니다.
 - 상태 표기: `VERIFIED(A)` = Gate A 참조 구현에서 실측 통과 · `CONTRACT` = 계약/설계로 확정(Gate B/C에서 실측) · `NOT RUN` = 미실행
 - 실행 증거: `python3 -m pytest tests/r2 -q` → **42 passed** (계약 21 · 참조 API 21), `scripts/r2/smoke_ui.py` → **17/17 PASS**
+- Gate B(WO-R2-B01-0003) 이후: `pytest tests/r2` **63 passed**(전송 21 포함), Gate A 스모크 **17/17 PASS**(회귀, `r2/docs/evidence/smoke-ui-gate-a-regression-after-gate-b.json`), Gate B 스모크 **27/27 PASS**(`r2/docs/evidence/smoke-ui-gate-b.json`). 상세: `r2/docs/GATE_B_WO_0003_REPORT.md`
 
 | ID | 인수 조건 | Gate A 설계 요소 | 확인 근거 (실행) | Gate C 검증 방법 | 상태 |
 |---|---|---|---|---|---|
@@ -15,7 +16,7 @@
 | AC-07 | 관련 없는 모델 가격 불변 | 갱신 이벤트 `affected`에만 포함, 불변 모델은 `unchanged` | 같은 테스트(불변 모델 총액 동일) | 갱신 전/후 무관 모델 총액 동일 | **VERIFIED(A)** |
 | AC-08 | BOM 변경 시 총재료비 즉시 재계산 | `PUT /products/{ref}/bom` → 라인 재계산 → 총액·스냅샷 | `test_bom_quantity_change_recalculates_total`, 스모크 #12 | 수량 2배 변경 시 총액 = 이전 + 해당 라인 | **VERIFIED(A)** |
 | AC-09 | 가격 이력 및 이전 상태 복원 | `UpdateEvent` + `CostSnapshot`(전/후) + undo → `restore` | `test_restore_returns_the_previous_state_and_closes_the_update` | 복원 후 전액 일치 + **재시작 후에도 유지** | **VERIFIED(A)** · 재시작 유지 NOT RUN |
-| AC-10 | Excel 데이터 가져오기·내보내기 | CSV/XLSX 가져오기(열 자동 추론, dry-run), XLSX 내보내기(부품 단가·BOM) | `test_csv_import_dry_run_then_apply`, `test_xlsx_import_accepts_the_exported_workbook`, `test_exports_are_real_workbooks` | 왕복(내보내기→가져오기) 무변경, 오류 행 보고 | **VERIFIED(A)** |
+| AC-10 | Excel 데이터 가져오기·내보내기 | CSV/XLSX 가져오기(열 자동 추론, dry-run), XLSX 내보내기(부품 단가·BOM) | `test_csv_import_dry_run_then_apply`, `test_xlsx_import_accepts_the_exported_workbook`, `test_exports_are_real_workbooks` · Gate B: `tests/r2/test_transfer.py` 21건(오류 행 번호·통화/단위 거부·CP949/탭·제목 행·**내보내기→가져오기 왕복 100행**), Gate B 스모크 #3–5 | 왕복(내보내기→가져오기) 무변경, 오류 행 보고 | **VERIFIED(A)** · Gate B UI 실측 |
 | AC-11 | 통계 설정 없이 핵심 업무 완료 | 요청 DTO에 algorithm/CV/degree/learning rate 없음, 갱신 payload는 선택적 | `test_no_statistical_setting_is_required_anywhere`, `test_no_user_facing_algorithm_setting_in_dtos` | 신규 사용자 3조작 이내 완료(사용성 테스트) | **VERIFIED(A)** · 사용성 NOT RUN |
 | AC-12 | 4개 최상위 메뉴 제한 | `meta.menus` 4개 + 화면 네비 4개, R1.x 관리 화면 제거 | `test_meta_exposes_exactly_four_menus`, 스모크 #1 | 화면 내 최상위 메뉴 4개 외 없음 | **VERIFIED(A)** |
 | AC-13 | 대시보드 수치와 실제 데이터 일치 | 대시보드가 동일 계산 결과 projection | `test_dashboard_numbers_match_the_underlying_data` (막대=상세, 구성비 합=1, 분모 명시), 스모크 #2·7 | 화면 수치 ↔ API ↔ DB 3자 대조 | **VERIFIED(A)** |

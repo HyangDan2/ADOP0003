@@ -1,0 +1,153 @@
+{
+ "checked_at": "2026-12-15T11:45:54+00:00",
+ "product_version": "R2 B0.1",
+ "gate": "B — WO-R2-B01-0003 input / import / BOM UX",
+ "base_url": "http://127.0.0.1:8124",
+ "checks": [
+  {
+   "check": "최상위 메뉴 4개 유지",
+   "ok": true,
+   "detail": "Dashboard, 부품 DB, 제품 모델, 갱신 이력"
+  },
+  {
+   "check": "부품 추가 → 사양 스키마 저장",
+   "ok": true,
+   "detail": "[{\"key\": \"spec_1\", \"label\": \"칩 크기\", \"value_type\": \"number\", \"unit\": \"mm\", \"required\": true, \"options\": [], \"min_value\": null, \"max_value\": null, \"sort_order\": 0"
+  },
+  {
+   "check": "새 부품이 목록에 표시",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "가져오기 검증: 읽은 행 2 · 오류 1",
+   "ok": true,
+   "detail": "읽은 행 2건\n반영 가능 2건\n오류 1건"
+  },
+  {
+   "check": "오류 행 번호가 파일 행과 일치",
+   "ok": true,
+   "detail": "4\t부품코드\t부품을 찾을 수 없습니다: NOPE-1"
+  },
+  {
+   "check": "가져온 행이 확정 단가로 저장",
+   "ok": true,
+   "detail": "[{\"observation_id\": \"PO-FECFF70EE075\", \"spec_values\": {\"size_mm\": 5.5, \"efficacy_lm_w\": 150.0, \"power_w\": 1.0}, \"unit_price\": 1200.0, \"currency\": \"KRW\", \"price_unit\": \"EA\", \"effective_from\": \"2026-12-15\", \"recorded_at\": \"2026-12-15T11:45:49.335447Z\", \"revision_no\": 1, \"source\": \"import\", \"state\": \"active\"}]"
+  },
+  {
+   "check": "가져오기가 갱신 이력에 남음",
+   "ok": true,
+   "detail": "price_import"
+  },
+  {
+   "check": "일괄 입력 검증",
+   "ok": true,
+   "detail": "읽은 행 1건\n반영 가능 1건\n오류 0건"
+  },
+  {
+   "check": "붙여넣은 단가가 저장",
+   "ok": true,
+   "detail": "[777.0, 255.96, 445.84, 345.1, 386.43]"
+  },
+  {
+   "check": "제품 상세 표시",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "BOM 라인 추가됨(저장 전)",
+   "ok": true,
+   "detail": "7 → 8"
+  },
+  {
+   "check": "BOM 저장 → 서버 재계산",
+   "ok": true,
+   "detail": "lines 7 → 8"
+  },
+  {
+   "check": "총재료비 화면값 = API 값",
+   "ok": true,
+   "detail": "ui='62,140원' api='62,140원'"
+  },
+  {
+   "check": "총재료비가 변함",
+   "ok": true,
+   "detail": "58539.84 → 62139.84"
+  },
+  {
+   "check": "고정단가 라인 저장(contract_fixed)",
+   "ok": true,
+   "detail": "contract_fixed 1000.0"
+  },
+  {
+   "check": "BOM 라인 삭제 저장",
+   "ok": true,
+   "detail": "lines 7"
+  },
+  {
+   "check": "갱신 이력에 BOM 변경 기록",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "복원 후 BOM 라인 수가 돌아옴",
+   "ok": true,
+   "detail": "lines 8 (기대 8)"
+  },
+  {
+   "check": "복원 기록이 이력에 남음",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "불완전 모델이 데이터에 존재",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "불완전 모델 총액은 '산출 불가'",
+   "ok": true,
+   "detail": "산출 불가"
+  },
+  {
+   "check": "불완전 모델 API 총액도 null",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "기본 화면에 통계 설정 없음",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "부품 화면에 업무 원가율 없음",
+   "ok": true,
+   "detail": "구성비 라벨은 Dashboard에만 존재"
+  },
+  {
+   "check": "대시보드 구성비 라벨 분모 명시",
+   "ok": true,
+   "detail": "이 모델 재료비 합계를 분모로 한 구성비입니다 · 업무 원가율(Cost Ratio)은 분모가 정해지지 않아 산출하지 않습니다."
+  },
+  {
+   "check": "콘솔 오류 없음",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "실패한 요청 없음",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "passed": 27,
+ "total": 27,
+ "screenshots": [
+  "artifacts/shots/gate-b-import.png",
+  "artifacts/shots/gate-b-bom-edit.png",
+  "artifacts/shots/gate-b-updates.png",
+  "artifacts/shots/gate-b-dashboard.png"
+ ],
+ "console_errors": [],
+ "failed_requests": []
+}

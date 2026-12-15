@@ -7,11 +7,12 @@ import { money, percent, reasonLabel } from '../lib/format';
 interface Props {
   onOpenPart: (partId: string) => void;
   onOpenProduct: (productId: string) => void;
+  onOpenUpdates: () => void;
   onChanged: () => void;
   version: number;
 }
 
-export default function DashboardScreen({ onOpenPart, onOpenProduct, onChanged, version }: Props) {
+export default function DashboardScreen({ onOpenPart, onOpenProduct, onOpenUpdates, onChanged, version }: Props) {
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [scenarios, setScenarios] = useState<ScenarioListResponse | null>(null);
   const [scenarioId, setScenarioId] = useState<string>('');
@@ -54,7 +55,22 @@ export default function DashboardScreen({ onOpenPart, onOpenProduct, onChanged, 
             }
           : current,
       );
+      setAffected([]);
       setNotice(`${result.name}: ${result.staged}건을 대기열에 추가했습니다. 아래 '가격 갱신'을 누르세요.`);
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelPending() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.clearPending();
+      setScenarios(await api.scenarios());
+      setNotice('대기 중인 샘플 가격을 비웠습니다. 반영하지 않았습니다.');
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -113,7 +129,7 @@ export default function DashboardScreen({ onOpenPart, onOpenProduct, onChanged, 
         />
         <div className="kpis__action">
           <label className="fieldfield">
-            <span>가격 갱신</span>
+            <span>샘플 가격 시나리오</span>
             <select value={scenarioId} onChange={(event) => setScenarioId(event.target.value)}>
               {(scenarios?.items ?? []).map((scenario) => (
                 <option key={scenario.scenario_id} value={scenario.scenario_id}>
@@ -122,6 +138,11 @@ export default function DashboardScreen({ onOpenPart, onOpenProduct, onChanged, 
               ))}
             </select>
           </label>
+          {scenarios?.items.find((item) => item.scenario_id === scenarioId)?.description && (
+            <small className="muted ellipsis" title={scenarios?.items.find((item) => item.scenario_id === scenarioId)?.description}>
+              {scenarios?.items.find((item) => item.scenario_id === scenarioId)?.description}
+            </small>
+          )}
           <div className="row">
             <button type="button" className="btn" onClick={stage} disabled={busy || !scenarioId}>
               샘플 가격 추가
@@ -136,7 +157,14 @@ export default function DashboardScreen({ onOpenPart, onOpenProduct, onChanged, 
               가격 갱신
             </button>
           </div>
-          {pending && <small className="pending">대기 중: {scenarios?.pending.rows}건</small>}
+          {pending && (
+            <small className="pending">
+              대기 중: {scenarios?.pending.label} {scenarios?.pending.rows}건{' '}
+              <button type="button" className="link" onClick={cancelPending} disabled={busy}>
+                대기 취소
+              </button>
+            </small>
+          )}
         </div>
       </section>
 
@@ -156,6 +184,11 @@ export default function DashboardScreen({ onOpenPart, onOpenProduct, onChanged, 
               )}
             </li>
           ))}
+          <li>
+            <button type="button" className="link" onClick={onOpenUpdates}>
+              복원 · 상세 보기 →
+            </button>
+          </li>
         </ul>
       )}
 
@@ -184,10 +217,16 @@ export default function DashboardScreen({ onOpenPart, onOpenProduct, onChanged, 
             </select>
           </header>
           {data.cost_composition ? (
-            <CostDonut
-              slices={data.cost_composition.slices}
-              total={data.cost_composition.total_material_cost}
-            />
+            <>
+              <CostDonut
+                slices={data.cost_composition.slices}
+                total={data.cost_composition.total_material_cost}
+              />
+              <p className="foot muted label">
+                이 모델 재료비 합계를 분모로 한 구성비입니다 · 업무 원가율(Cost Ratio)은 분모가 정해지지 않아 산출하지
+                않습니다.
+              </p>
+            </>
           ) : (
             <p className="empty">이 모델은 가격 근거가 부족해 구성을 표시할 수 없습니다.</p>
           )}
