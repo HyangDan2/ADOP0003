@@ -31,3 +31,7 @@ coverage/
 
 # generated fixture copies for the frontend (npm run sync:fixtures)
 frontend/public/fixtures/*.json
+
+# R2 B0.1 build outputs (generated; not product source)
+r2/frontend/dist/
+r2/frontend/node_modules

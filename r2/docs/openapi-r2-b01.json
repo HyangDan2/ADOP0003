@@ -1,0 +1,4283 @@
+{
+ "components": {
+  "schemas": {
+   "AttentionRow": {
+    "additionalProperties": false,
+    "properties": {
+     "detail": {
+      "default": "",
+      "title": "Detail",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "part_id": {
+      "title": "Part Id",
+      "type": "string"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part_id",
+     "name",
+     "reason"
+    ],
+    "title": "AttentionRow",
+    "type": "object"
+   },
+   "BomLineCost": {
+    "additionalProperties": false,
+    "description": "Calculated material cost of one BOM line, with its price basis.",
+    "properties": {
+     "bom_line_id": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Bom Line Id",
+      "type": "string"
+     },
+     "category": {
+      "default": "",
+      "maxLength": 40,
+      "title": "Category",
+      "type": "string"
+     },
+     "currency": {
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency",
+      "type": "string"
+     },
+     "issues": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/IssueCode"
+      },
+      "title": "Issues",
+      "type": "array"
+     },
+     "line_cost": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Line Cost"
+     },
+     "model_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model Id"
+     },
+     "part_id": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Part Id",
+      "type": "string"
+     },
+     "part_name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Part Name",
+      "type": "string"
+     },
+     "price_basis": {
+      "$ref": "#/components/schemas/PriceBasis"
+     },
+     "quantity": {
+      "exclusiveMinimum": 0.0,
+      "title": "Quantity",
+      "type": "number"
+     },
+     "quantity_unit": {
+      "pattern": "^[A-Za-z0-9%가-힣/·.\\-]{1,12}$",
+      "title": "Quantity Unit",
+      "type": "string"
+     },
+     "source_observation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Observation Id"
+     },
+     "spec_values": {
+      "patternProperties": {
+       "^[a-z][a-z0-9_]{0,31}$": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "integer"
+         }
+        ]
+       }
+      },
+      "title": "Spec Values",
+      "type": "object"
+     },
+     "unit_price": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit Price"
+     }
+    },
+    "required": [
+     "bom_line_id",
+     "part_id",
+     "part_name",
+     "spec_values",
+     "quantity",
+     "quantity_unit",
+     "price_basis",
+     "currency"
+    ],
+    "title": "BomLineCost",
+    "type": "object"
+   },
+   "BomLineInput": {
+    "additionalProperties": false,
+    "properties": {
+     "fixed_currency": {
+      "anyOf": [
+       {
+        "pattern": "^[A-Z]{3}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fixed Currency"
+     },
+     "fixed_unit_price": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fixed Unit Price"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Note",
+      "type": "string"
+     },
+     "part_id": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Part Id",
+      "type": "string"
+     },
+     "price_mode": {
+      "default": "auto",
+      "pattern": "^(auto|fixed)$",
+      "title": "Price Mode",
+      "type": "string"
+     },
+     "quantity": {
+      "exclusiveMinimum": 0.0,
+      "title": "Quantity",
+      "type": "number"
+     },
+     "quantity_unit": {
+      "pattern": "^[A-Za-z0-9%가-힣/·.\\-]{1,12}$",
+      "title": "Quantity Unit",
+      "type": "string"
+     },
+     "spec_values": {
+      "patternProperties": {
+       "^[a-z][a-z0-9_]{0,31}$": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "integer"
+         }
+        ]
+       }
+      },
+      "title": "Spec Values",
+      "type": "object"
+     }
+    },
+    "required": [
+     "part_id",
+     "quantity",
+     "quantity_unit"
+    ],
+    "title": "BomLineInput",
+    "type": "object"
+   },
+   "BomReplaceRequest": {
+    "additionalProperties": false,
+    "description": "Replace a model's BOM. ``revision`` guards against a stale editor.",
+    "properties": {
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/BomLineInput"
+      },
+      "maxItems": 500,
+      "title": "Lines",
+      "type": "array"
+     },
+     "revision": {
+      "minimum": 0.0,
+      "title": "Revision",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "revision",
+     "lines"
+    ],
+    "title": "BomReplaceRequest",
+    "type": "object"
+   },
+   "BomReplaceResponse": {
+    "additionalProperties": false,
+    "properties": {
+     "cost": {
+      "$ref": "#/components/schemas/MaterialCost"
+     },
+     "previous_cost": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MaterialCost"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "product": {
+      "$ref": "#/components/schemas/ProductModel"
+     },
+     "update": {
+      "$ref": "#/components/schemas/UpdateEvent"
+     }
+    },
+    "required": [
+     "product",
+     "cost",
+     "update"
+    ],
+    "title": "BomReplaceResponse",
+    "type": "object"
+   },
+   "BulkPriceRequest": {
+    "additionalProperties": false,
+    "description": "Add/update many prices at once (일괄 가격 입력, Excel/CSV 가져오기 결과 포함).",
+    "properties": {
+     "dry_run": {
+      "default": false,
+      "title": "Dry Run",
+      "type": "boolean"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/PriceInputRow"
+      },
+      "maxItems": 5000,
+      "minItems": 1,
+      "title": "Rows",
+      "type": "array"
+     },
+     "skip_duplicates": {
+      "default": true,
+      "title": "Skip Duplicates",
+      "type": "boolean"
+     },
+     "source": {
+      "default": "manual",
+      "title": "Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "rows"
+    ],
+    "title": "BulkPriceRequest",
+    "type": "object"
+   },
+   "BulkPriceResponse": {
+    "additionalProperties": false,
+    "properties": {
+     "affected": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ProductCostDelta"
+      },
+      "title": "Affected",
+      "type": "array"
+     },
+     "applied": {
+      "minimum": 0.0,
+      "title": "Applied",
+      "type": "integer"
+     },
+     "batch_id": {
+      "title": "Batch Id",
+      "type": "string"
+     },
+     "dry_run": {
+      "title": "Dry Run",
+      "type": "boolean"
+     },
+     "errors": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ImportRowError"
+      },
+      "title": "Errors",
+      "type": "array"
+     },
+     "rejected": {
+      "minimum": 0.0,
+      "title": "Rejected",
+      "type": "integer"
+     },
+     "revised": {
+      "minimum": 0.0,
+      "title": "Revised",
+      "type": "integer"
+     },
+     "rows_read": {
+      "minimum": 0.0,
+      "title": "Rows Read",
+      "type": "integer"
+     },
+     "skipped_duplicates": {
+      "minimum": 0.0,
+      "title": "Skipped Duplicates",
+      "type": "integer"
+     },
+     "update": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/UpdateEvent"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "batch_id",
+     "dry_run",
+     "rows_read",
+     "applied",
+     "revised",
+     "skipped_duplicates",
+     "rejected"
+    ],
+    "title": "BulkPriceResponse",
+    "type": "object"
+   },
+   "Completeness": {
+    "description": "Whether a product material cost is a complete number or blocked.",
+    "enum": [
+     "complete",
+     "incomplete"
+    ],
+    "title": "Completeness",
+    "type": "string"
+   },
+   "CompositionSlice": {
+    "additionalProperties": false,
+    "properties": {
+     "category": {
+      "default": "",
+      "title": "Category",
+      "type": "string"
+     },
+     "line_cost": {
+      "exclusiveMinimum": 0.0,
+      "title": "Line Cost",
+      "type": "number"
+     },
+     "part_name": {
+      "title": "Part Name",
+      "type": "string"
+     },
+     "share": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 1.0,
+      "title": "Share",
+      "type": "number"
+     }
+    },
+    "required": [
+     "part_name",
+     "line_cost",
+     "share"
+    ],
+    "title": "CompositionSlice",
+    "type": "object"
+   },
+   "CostComposition": {
+    "additionalProperties": false,
+    "properties": {
+     "denominator": {
+      "default": "MATERIAL_COST_SUM",
+      "title": "Denominator",
+      "type": "string"
+     },
+     "product_model_id": {
+      "title": "Product Model Id",
+      "type": "string"
+     },
+     "product_name": {
+      "title": "Product Name",
+      "type": "string"
+     },
+     "slices": {
+      "items": {
+       "$ref": "#/components/schemas/CompositionSlice"
+      },
+      "title": "Slices",
+      "type": "array"
+     },
+     "total_material_cost": {
+      "exclusiveMinimum": 0.0,
+      "title": "Total Material Cost",
+      "type": "number"
+     }
+    },
+    "required": [
+     "product_model_id",
+     "product_name",
+     "total_material_cost",
+     "slices"
+    ],
+    "title": "CostComposition",
+    "type": "object"
+   },
+   "CostShare": {
+    "additionalProperties": false,
+    "description": "Share of one BOM line inside the model's own material cost total.\n\nThe denominator is fixed and named: ``MATERIAL_COST_SUM``. No business\nCost Ratio is assumed (WO-R2-B01-0002 §5).",
+    "properties": {
+     "bom_line_id": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Bom Line Id",
+      "type": "string"
+     },
+     "category": {
+      "default": "",
+      "maxLength": 40,
+      "title": "Category",
+      "type": "string"
+     },
+     "line_cost": {
+      "exclusiveMinimum": 0.0,
+      "title": "Line Cost",
+      "type": "number"
+     },
+     "part_name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Part Name",
+      "type": "string"
+     },
+     "share": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 1.0,
+      "title": "Share",
+      "type": "number"
+     }
+    },
+    "required": [
+     "bom_line_id",
+     "part_name",
+     "line_cost",
+     "share"
+    ],
+    "title": "CostShare",
+    "type": "object"
+   },
+   "CostSnapshot": {
+    "additionalProperties": false,
+    "description": "A restorable record of one product model's cost at one instant.",
+    "properties": {
+     "completeness": {
+      "$ref": "#/components/schemas/Completeness"
+     },
+     "computed_at": {
+      "format": "date-time",
+      "title": "Computed At",
+      "type": "string"
+     },
+     "currency": {
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency",
+      "type": "string"
+     },
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/BomLineCost"
+      },
+      "title": "Lines",
+      "type": "array"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Note",
+      "type": "string"
+     },
+     "product_model_id": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Product Model Id",
+      "type": "string"
+     },
+     "snapshot_id": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Snapshot Id",
+      "type": "string"
+     },
+     "total_material_cost": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total Material Cost"
+     },
+     "trigger": {
+      "$ref": "#/components/schemas/UpdateKind"
+     }
+    },
+    "required": [
+     "snapshot_id",
+     "product_model_id",
+     "computed_at",
+     "trigger",
+     "completeness",
+     "currency",
+     "lines"
+    ],
+    "title": "CostSnapshot",
+    "type": "object"
+   },
+   "DashboardResponse": {
+    "additionalProperties": false,
+    "properties": {
+     "attention_parts": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/AttentionRow"
+      },
+      "title": "Attention Parts",
+      "type": "array"
+     },
+     "cost_composition": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CostComposition"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "generated_at": {
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+     },
+     "observation_trend": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/TrendPoint"
+      },
+      "title": "Observation Trend",
+      "type": "array"
+     },
+     "price_change_top_parts": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/PartChangeRow"
+      },
+      "title": "Price Change Top Parts",
+      "type": "array"
+     },
+     "product_costs": {
+      "items": {
+       "$ref": "#/components/schemas/ProductCostBarOut"
+      },
+      "title": "Product Costs",
+      "type": "array"
+     },
+     "summary": {
+      "$ref": "#/components/schemas/KpiSet"
+     }
+    },
+    "required": [
+     "summary",
+     "product_costs",
+     "generated_at"
+    ],
+    "title": "DashboardResponse",
+    "type": "object"
+   },
+   "DatasetInfo": {
+    "additionalProperties": false,
+    "description": "Which dataset the running instance serves. Sample data is always labelled.",
+    "properties": {
+     "generated_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Generated At"
+     },
+     "origin": {
+      "title": "Origin",
+      "type": "string"
+     },
+     "parts": {
+      "minimum": 0.0,
+      "title": "Parts",
+      "type": "integer"
+     },
+     "price_observations": {
+      "minimum": 0.0,
+      "title": "Price Observations",
+      "type": "integer"
+     },
+     "product_models": {
+      "minimum": 0.0,
+      "title": "Product Models",
+      "type": "integer"
+     },
+     "scenarios": {
+      "minimum": 0.0,
+      "title": "Scenarios",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "origin",
+     "parts",
+     "price_observations",
+     "product_models",
+     "scenarios"
+    ],
+    "title": "DatasetInfo",
+    "type": "object"
+   },
+   "EstimateResponse": {
+    "additionalProperties": false,
+    "properties": {
+     "part_id": {
+      "title": "Part Id",
+      "type": "string"
+     },
+     "part_name": {
+      "title": "Part Name",
+      "type": "string"
+     },
+     "quote": {
+      "$ref": "#/components/schemas/PriceQuote"
+     }
+    },
+    "required": [
+     "quote",
+     "part_id",
+     "part_name"
+    ],
+    "title": "EstimateResponse",
+    "type": "object"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "HealthResponse": {
+    "additionalProperties": false,
+    "properties": {
+     "contract_version": {
+      "title": "Contract Version",
+      "type": "string"
+     },
+     "dataset": {
+      "$ref": "#/components/schemas/DatasetInfo"
+     },
+     "product_version": {
+      "title": "Product Version",
+      "type": "string"
+     },
+     "schema_version": {
+      "title": "Schema Version",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "product_version",
+     "schema_version",
+     "contract_version",
+     "dataset"
+    ],
+    "title": "HealthResponse",
+    "type": "object"
+   },
+   "ImportRequest": {
+    "additionalProperties": false,
+    "description": "Excel/CSV upload. Column mapping is inferred, never demanded from the user.",
+    "properties": {
+     "data_base64": {
+      "minLength": 1,
+      "title": "Data Base64",
+      "type": "string"
+     },
+     "dry_run": {
+      "default": false,
+      "title": "Dry Run",
+      "type": "boolean"
+     },
+     "format": {
+      "pattern": "^(csv|xlsx)$",
+      "title": "Format",
+      "type": "string"
+     },
+     "sheet": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sheet"
+     }
+    },
+    "required": [
+     "format",
+     "data_base64"
+    ],
+    "title": "ImportRequest",
+    "type": "object"
+   },
+   "ImportRowError": {
+    "additionalProperties": false,
+    "properties": {
+     "code": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Code",
+      "type": "string"
+     },
+     "column": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Column"
+     },
+     "message": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Message",
+      "type": "string"
+     },
+     "row": {
+      "minimum": 1.0,
+      "title": "Row",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "row",
+     "code",
+     "message"
+    ],
+    "title": "ImportRowError",
+    "type": "object"
+   },
+   "IssueCode": {
+    "description": "Why a BOM line or a whole cost cannot be priced.\n\nThese codes are the contract's guard against fabricating prices\n(WO-R2-B01-0002 §2, AC-14).",
+    "enum": [
+     "no_confirmed_price",
+     "insufficient_data",
+     "out_of_domain",
+     "unknown_part",
+     "unknown_spec_key",
+     "spec_mismatch",
+     "unit_mismatch",
+     "currency_mismatch",
+     "invalid_quantity",
+     "model_unavailable"
+    ],
+    "title": "IssueCode",
+    "type": "string"
+   },
+   "KpiSet": {
+    "additionalProperties": false,
+    "properties": {
+     "attention_parts": {
+      "minimum": 0.0,
+      "title": "Attention Parts",
+      "type": "integer"
+     },
+     "incomplete_models": {
+      "minimum": 0.0,
+      "title": "Incomplete Models",
+      "type": "integer"
+     },
+     "managed_parts": {
+      "minimum": 0.0,
+      "title": "Managed Parts",
+      "type": "integer"
+     },
+     "new_price_observations_7d": {
+      "minimum": 0.0,
+      "title": "New Price Observations 7D",
+      "type": "integer"
+     },
+     "price_observations": {
+      "minimum": 0.0,
+      "title": "Price Observations",
+      "type": "integer"
+     },
+     "product_models": {
+      "minimum": 0.0,
+      "title": "Product Models",
+      "type": "integer"
+     },
+     "recent_cost_change_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recent Cost Change Pct"
+     }
+    },
+    "required": [
+     "managed_parts",
+     "product_models",
+     "price_observations",
+     "new_price_observations_7d",
+     "incomplete_models",
+     "attention_parts"
+    ],
+    "title": "KpiSet",
+    "type": "object"
+   },
+   "MaterialCost": {
+    "additionalProperties": false,
+    "description": "Derived material cost of one product model at one instant.",
+    "properties": {
+     "basis_counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "propertyNames": {
+       "$ref": "#/components/schemas/PriceBasis"
+      },
+      "title": "Basis Counts",
+      "type": "object"
+     },
+     "completeness": {
+      "$ref": "#/components/schemas/Completeness"
+     },
+     "computed_at": {
+      "format": "date-time",
+      "title": "Computed At",
+      "type": "string"
+     },
+     "currency": {
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency",
+      "type": "string"
+     },
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/BomLineCost"
+      },
+      "title": "Lines",
+      "type": "array"
+     },
+     "product_model_id": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Product Model Id",
+      "type": "string"
+     },
+     "product_name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Product Name",
+      "type": "string"
+     },
+     "share_denominator": {
+      "default": "MATERIAL_COST_SUM",
+      "maxLength": 40,
+      "title": "Share Denominator",
+      "type": "string"
+     },
+     "shares": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/CostShare"
+      },
+      "title": "Shares",
+      "type": "array"
+     },
+     "total_material_cost": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total Material Cost"
+     }
+    },
+    "required": [
+     "product_model_id",
+     "product_name",
+     "currency",
+     "completeness",
+     "lines",
+     "computed_at"
+    ],
+    "title": "MaterialCost",
+    "type": "object"
+   },
+   "MetaInfo": {
+    "additionalProperties": false,
+    "properties": {
+     "api_prefix": {
+      "title": "Api Prefix",
+      "type": "string"
+     },
+     "capabilities": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Capabilities",
+      "type": "array"
+     },
+     "contract_version": {
+      "title": "Contract Version",
+      "type": "string"
+     },
+     "dataset": {
+      "$ref": "#/components/schemas/DatasetInfo"
+     },
+     "limits": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Limits",
+      "type": "object"
+     },
+     "menus": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Menus",
+      "type": "array"
+     },
+     "product_generation": {
+      "title": "Product Generation",
+      "type": "string"
+     },
+     "product_version": {
+      "title": "Product Version",
+      "type": "string"
+     },
+     "schema_version": {
+      "title": "Schema Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "product_generation",
+     "product_version",
+     "schema_version",
+     "contract_version",
+     "api_prefix",
+     "menus",
+     "dataset",
+     "capabilities",
+     "limits"
+    ],
+    "title": "MetaInfo",
+    "type": "object"
+   },
+   "ModelMetrics": {
+    "additionalProperties": false,
+    "description": "Internal accuracy evidence of one part's price model (not user-facing).",
+    "properties": {
+     "baseline_rmse": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Baseline Rmse"
+     },
+     "holdout_n": {
+      "default": 0,
+      "minimum": 0.0,
+      "title": "Holdout N",
+      "type": "integer"
+     },
+     "mae": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mae"
+     },
+     "n_features": {
+      "minimum": 0.0,
+      "title": "N Features",
+      "type": "integer"
+     },
+     "n_observations": {
+      "minimum": 0.0,
+      "title": "N Observations",
+      "type": "integer"
+     },
+     "r2": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "R2"
+     },
+     "rmse": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rmse"
+     }
+    },
+    "required": [
+     "n_observations",
+     "n_features"
+    ],
+    "title": "ModelMetrics",
+    "type": "object"
+   },
+   "ObservationState": {
+    "description": "A confirmed price observation is never deleted; it is voided or revised.",
+    "enum": [
+     "active",
+     "void"
+    ],
+    "title": "ObservationState",
+    "type": "string"
+   },
+   "PageMeta": {
+    "additionalProperties": false,
+    "properties": {
+     "limit": {
+      "minimum": 1.0,
+      "title": "Limit",
+      "type": "integer"
+     },
+     "offset": {
+      "minimum": 0.0,
+      "title": "Offset",
+      "type": "integer"
+     },
+     "total": {
+      "minimum": 0.0,
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "limit",
+     "offset"
+    ],
+    "title": "PageMeta",
+    "type": "object"
+   },
+   "Part": {
+    "additionalProperties": false,
+    "description": "A managed part and its dynamic specification schema (Part Database).",
+    "properties": {
+     "category": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Category",
+      "type": "string"
+     },
+     "code": {
+      "pattern": "^[A-Z]{2,4}-[0-9]{3,5}$",
+      "title": "Code",
+      "type": "string"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "default_currency": {
+      "pattern": "^[A-Z]{3}$",
+      "title": "Default Currency",
+      "type": "string"
+     },
+     "default_price_unit": {
+      "pattern": "^[A-Za-z0-9%가-힣/·.\\-]{1,12}$",
+      "title": "Default Price Unit",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "origin": {
+      "$ref": "#/components/schemas/RecordOrigin",
+      "default": "user"
+     },
+     "part_id": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Part Id",
+      "type": "string"
+     },
+     "revision": {
+      "default": 0,
+      "minimum": 0.0,
+      "title": "Revision",
+      "type": "integer"
+     },
+     "spec_definitions": {
+      "items": {
+       "$ref": "#/components/schemas/SpecDefinition"
+      },
+      "minItems": 1,
+      "title": "Spec Definitions",
+      "type": "array"
+     },
+     "status": {
+      "$ref": "#/components/schemas/PartStatus",
+      "default": "active"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part_id",
+     "code",
+     "name",
+     "category",
+     "spec_definitions",
+     "default_currency",
+     "default_price_unit",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "Part",
+    "type": "object"
+   },
+   "PartChangeRow": {
+    "additionalProperties": false,
+    "properties": {
+     "change_pct": {
+      "title": "Change Pct",
+      "type": "number"
+     },
+     "currency": {
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency",
+      "type": "string"
+     },
+     "effective_from": {
+      "format": "date",
+      "title": "Effective From",
+      "type": "string"
+     },
+     "latest_price": {
+      "exclusiveMinimum": 0.0,
+      "title": "Latest Price",
+      "type": "number"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "part_id": {
+      "title": "Part Id",
+      "type": "string"
+     },
+     "previous_price": {
+      "exclusiveMinimum": 0.0,
+      "title": "Previous Price",
+      "type": "number"
+     }
+    },
+    "required": [
+     "part_id",
+     "name",
+     "previous_price",
+     "latest_price",
+     "change_pct",
+     "currency",
+     "effective_from"
+    ],
+    "title": "PartChangeRow",
+    "type": "object"
+   },
+   "PartCreateRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "category": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Category",
+      "type": "string"
+     },
+     "code": {
+      "pattern": "^[A-Z]{2,4}-[0-9]{3,5}$",
+      "title": "Code",
+      "type": "string"
+     },
+     "default_currency": {
+      "pattern": "^[A-Z]{3}$",
+      "title": "Default Currency",
+      "type": "string"
+     },
+     "default_price_unit": {
+      "pattern": "^[A-Za-z0-9%가-힣/·.\\-]{1,12}$",
+      "title": "Default Price Unit",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "spec_definitions": {
+      "items": {
+       "$ref": "#/components/schemas/SpecDefinition"
+      },
+      "minItems": 1,
+      "title": "Spec Definitions",
+      "type": "array"
+     }
+    },
+    "required": [
+     "code",
+     "name",
+     "category",
+     "spec_definitions",
+     "default_currency",
+     "default_price_unit"
+    ],
+    "title": "PartCreateRequest",
+    "type": "object"
+   },
+   "PartDetailResponse": {
+    "additionalProperties": false,
+    "properties": {
+     "diagnostics": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PricingModelSummary"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "latest_effective_from": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latest Effective From"
+     },
+     "latest_price": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latest Price"
+     },
+     "latest_quote": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PriceQuote"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "observation_count": {
+      "minimum": 0.0,
+      "title": "Observation Count",
+      "type": "integer"
+     },
+     "part": {
+      "$ref": "#/components/schemas/Part"
+     }
+    },
+    "required": [
+     "part",
+     "observation_count"
+    ],
+    "title": "PartDetailResponse",
+    "type": "object"
+   },
+   "PartListItem": {
+    "additionalProperties": false,
+    "properties": {
+     "category": {
+      "title": "Category",
+      "type": "string"
+     },
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "currency": {
+      "anyOf": [
+       {
+        "pattern": "^[A-Z]{3}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Currency"
+     },
+     "last_known_issue": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Known Issue"
+     },
+     "latest_effective_from": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latest Effective From"
+     },
+     "latest_price": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latest Price"
+     },
+     "model_status": {
+      "default": "none",
+      "title": "Model Status",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "observation_count": {
+      "minimum": 0.0,
+      "title": "Observation Count",
+      "type": "integer"
+     },
+     "part_id": {
+      "title": "Part Id",
+      "type": "string"
+     },
+     "spec_count": {
+      "minimum": 0.0,
+      "title": "Spec Count",
+      "type": "integer"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part_id",
+     "code",
+     "name",
+     "category",
+     "spec_count",
+     "observation_count",
+     "updated_at"
+    ],
+    "title": "PartListItem",
+    "type": "object"
+   },
+   "PartListResponse": {
+    "additionalProperties": false,
+    "properties": {
+     "categories": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Categories",
+      "type": "array"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PartListItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "$ref": "#/components/schemas/PageMeta"
+     }
+    },
+    "required": [
+     "items",
+     "page"
+    ],
+    "title": "PartListResponse",
+    "type": "object"
+   },
+   "PartStatus": {
+    "enum": [
+     "active",
+     "archived"
+    ],
+    "title": "PartStatus",
+    "type": "string"
+   },
+   "PriceBasis": {
+    "description": "How a unit price used in a cost calculation was obtained (WO-R2-B01-0002 §2).\n\nPriority order is CONFIRMED > ESTIMATED_MODEL > ESTIMATED_SIMILAR >\nNEEDS_REVIEW. ``CONTRACT_FIXED`` is a BOM-line override: a unit price the user\nfixed for that composition, so it outranks the engine for that line only.",
+    "enum": [
+     "confirmed",
+     "contract_fixed",
+     "estimated_model",
+     "estimated_similar",
+     "needs_review"
+    ],
+    "title": "PriceBasis",
+    "type": "string"
+   },
+   "PriceInputRow": {
+    "additionalProperties": false,
+    "properties": {
+     "currency": {
+      "anyOf": [
+       {
+        "pattern": "^[A-Z]{3}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Currency"
+     },
+     "effective_from": {
+      "format": "date",
+      "title": "Effective From",
+      "type": "string"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Note",
+      "type": "string"
+     },
+     "part_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Part Code"
+     },
+     "part_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Part Id"
+     },
+     "price_unit": {
+      "anyOf": [
+       {
+        "pattern": "^[A-Za-z0-9%가-힣/·.\\-]{1,12}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Unit"
+     },
+     "source": {
+      "default": "manual",
+      "title": "Source",
+      "type": "string"
+     },
+     "source_ref": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Ref"
+     },
+     "spec_values": {
+      "minProperties": 1,
+      "patternProperties": {
+       "^[a-z][a-z0-9_]{0,31}$": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "integer"
+         }
+        ]
+       }
+      },
+      "title": "Spec Values",
+      "type": "object"
+     },
+     "unit_price": {
+      "exclusiveMinimum": 0.0,
+      "title": "Unit Price",
+      "type": "number"
+     }
+    },
+    "required": [
+     "spec_values",
+     "unit_price",
+     "effective_from"
+    ],
+    "title": "PriceInputRow",
+    "type": "object"
+   },
+   "PriceObservation": {
+    "additionalProperties": false,
+    "description": "One confirmed unit-price fact for one part+specification (immutable).\n\nA new price for the same spec does not overwrite this row: it is recorded as\na new revision whose ``supersedes`` points at the previous one\n(WO-R2-B01-0001 §2), so price history is reproducible (AC-09).",
+    "properties": {
+     "currency": {
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency",
+      "type": "string"
+     },
+     "effective_from": {
+      "format": "date",
+      "title": "Effective From",
+      "type": "string"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Note",
+      "type": "string"
+     },
+     "observation_id": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Observation Id",
+      "type": "string"
+     },
+     "origin": {
+      "$ref": "#/components/schemas/RecordOrigin",
+      "default": "user"
+     },
+     "part_id": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Part Id",
+      "type": "string"
+     },
+     "price_unit": {
+      "pattern": "^[A-Za-z0-9%가-힣/·.\\-]{1,12}$",
+      "title": "Price Unit",
+      "type": "string"
+     },
+     "recorded_at": {
+      "format": "date-time",
+      "title": "Recorded At",
+      "type": "string"
+     },
+     "revision_no": {
+      "default": 1,
+      "minimum": 1.0,
+      "title": "Revision No",
+      "type": "integer"
+     },
+     "source": {
+      "$ref": "#/components/schemas/PriceSource"
+     },
+     "source_ref": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Ref"
+     },
+     "spec_values": {
+      "minProperties": 1,
+      "patternProperties": {
+       "^[a-z][a-z0-9_]{0,31}$": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "integer"
+         }
+        ]
+       }
+      },
+      "title": "Spec Values",
+      "type": "object"
+     },
+     "state": {
+      "$ref": "#/components/schemas/ObservationState",
+      "default": "active"
+     },
+     "superseded_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Superseded By"
+     },
+     "supersedes": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Supersedes"
+     },
+     "unit_price": {
+      "exclusiveMinimum": 0.0,
+      "title": "Unit Price",
+      "type": "number"
+     }
+    },
+    "required": [
+     "observation_id",
+     "part_id",
+     "spec_values",
+     "unit_price",
+     "currency",
+     "price_unit",
+     "effective_from",
+     "source",
+     "recorded_at"
+    ],
+    "title": "PriceObservation",
+    "type": "object"
+   },
+   "PriceQuote": {
+    "additionalProperties": false,
+    "description": "A price answer for one part+specification, with its basis attached.\n\n``NEEDS_REVIEW`` is a first-class outcome: the engine must not invent a\nnumber when evidence is missing (WO-R2-B01-0002 §2, AC-14).",
+    "properties": {
+     "basis": {
+      "$ref": "#/components/schemas/PriceBasis"
+     },
+     "computed_at": {
+      "format": "date-time",
+      "title": "Computed At",
+      "type": "string"
+     },
+     "confidence": {
+      "anyOf": [
+       {
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confidence"
+     },
+     "currency": {
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency",
+      "type": "string"
+     },
+     "issues": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/IssueCode"
+      },
+      "title": "Issues",
+      "type": "array"
+     },
+     "model_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model Id"
+     },
+     "notes": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+     },
+     "part_id": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Part Id",
+      "type": "string"
+     },
+     "price_unit": {
+      "pattern": "^[A-Za-z0-9%가-힣/·.\\-]{1,12}$",
+      "title": "Price Unit",
+      "type": "string"
+     },
+     "sample_count": {
+      "default": 0,
+      "minimum": 0.0,
+      "title": "Sample Count",
+      "type": "integer"
+     },
+     "source_observation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Observation Id"
+     },
+     "spec_values": {
+      "minProperties": 1,
+      "patternProperties": {
+       "^[a-z][a-z0-9_]{0,31}$": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "integer"
+         }
+        ]
+       }
+      },
+      "title": "Spec Values",
+      "type": "object"
+     },
+     "unit_price": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit Price"
+     }
+    },
+    "required": [
+     "part_id",
+     "spec_values",
+     "basis",
+     "currency",
+     "price_unit",
+     "computed_at"
+    ],
+    "title": "PriceQuote",
+    "type": "object"
+   },
+   "PriceSource": {
+    "description": "Provenance of a confirmed unit price (데이터 출처).",
+    "enum": [
+     "manual",
+     "erp",
+     "contract",
+     "import",
+     "sample"
+    ],
+    "title": "PriceSource",
+    "type": "string"
+   },
+   "PriceTrendPoint": {
+    "additionalProperties": false,
+    "properties": {
+     "effective_from": {
+      "format": "date",
+      "title": "Effective From",
+      "type": "string"
+     },
+     "observation_id": {
+      "title": "Observation Id",
+      "type": "string"
+     },
+     "unit_price": {
+      "exclusiveMinimum": 0.0,
+      "title": "Unit Price",
+      "type": "number"
+     }
+    },
+    "required": [
+     "effective_from",
+     "unit_price",
+     "observation_id"
+    ],
+    "title": "PriceTrendPoint",
+    "type": "object"
+   },
+   "PriceTrendSeries": {
+    "additionalProperties": false,
+    "properties": {
+     "currency": {
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency",
+      "type": "string"
+     },
+     "model_observation_count": {
+      "default": 0,
+      "minimum": 0.0,
+      "title": "Model Observation Count",
+      "type": "integer"
+     },
+     "model_rmse": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model Rmse"
+     },
+     "model_status": {
+      "default": "none",
+      "title": "Model Status",
+      "type": "string"
+     },
+     "part_id": {
+      "title": "Part Id",
+      "type": "string"
+     },
+     "points": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/PriceTrendPoint"
+      },
+      "title": "Points",
+      "type": "array"
+     },
+     "price_unit": {
+      "pattern": "^[A-Za-z0-9%가-힣/·.\\-]{1,12}$",
+      "title": "Price Unit",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part_id",
+     "currency",
+     "price_unit"
+    ],
+    "title": "PriceTrendSeries",
+    "type": "object"
+   },
+   "PricingModelSummary": {
+    "additionalProperties": false,
+    "description": "Diagnostics-only projection. The normal screens never ask for it.",
+    "properties": {
+     "feature_keys": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Feature Keys",
+      "type": "array"
+     },
+     "metrics": {
+      "$ref": "#/components/schemas/ModelMetrics"
+     },
+     "model_id": {
+      "title": "Model Id",
+      "type": "string"
+     },
+     "trained_at": {
+      "format": "date-time",
+      "title": "Trained At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "model_id",
+     "trained_at",
+     "metrics",
+     "feature_keys"
+    ],
+    "title": "PricingModelSummary",
+    "type": "object"
+   },
+   "ProductCostBarOut": {
+    "additionalProperties": false,
+    "properties": {
+     "completeness": {
+      "title": "Completeness",
+      "type": "string"
+     },
+     "currency": {
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency",
+      "type": "string"
+     },
+     "delta_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Delta Pct"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "previous_total": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Previous Total"
+     },
+     "product_model_id": {
+      "title": "Product Model Id",
+      "type": "string"
+     },
+     "total_material_cost": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total Material Cost"
+     }
+    },
+    "required": [
+     "product_model_id",
+     "name",
+     "currency",
+     "completeness"
+    ],
+    "title": "ProductCostBarOut",
+    "type": "object"
+   },
+   "ProductCostDelta": {
+    "additionalProperties": false,
+    "description": "Before/after material cost of one affected product model.",
+    "properties": {
+     "after_total": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "After Total"
+     },
+     "before_total": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Before Total"
+     },
+     "completeness": {
+      "$ref": "#/components/schemas/Completeness"
+     },
+     "currency": {
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency",
+      "type": "string"
+     },
+     "delta_amount": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Delta Amount"
+     },
+     "delta_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Delta Pct"
+     },
+     "product_model_id": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Product Model Id",
+      "type": "string"
+     },
+     "product_name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Product Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "product_model_id",
+     "product_name",
+     "completeness",
+     "currency"
+    ],
+    "title": "ProductCostDelta",
+    "type": "object"
+   },
+   "ProductCreateRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "code": {
+      "maxLength": 20,
+      "minLength": 1,
+      "title": "Code",
+      "type": "string"
+     },
+     "currency": {
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency",
+      "type": "string"
+     },
+     "description": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Description",
+      "type": "string"
+     },
+     "lines": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/BomLineInput"
+      },
+      "maxItems": 500,
+      "title": "Lines",
+      "type": "array"
+     },
+     "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "code",
+     "name",
+     "currency"
+    ],
+    "title": "ProductCreateRequest",
+    "type": "object"
+   },
+   "ProductDetailResponse": {
+    "additionalProperties": false,
+    "properties": {
+     "cost": {
+      "$ref": "#/components/schemas/MaterialCost"
+     },
+     "previous_cost": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MaterialCost"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "product": {
+      "$ref": "#/components/schemas/ProductModel"
+     },
+     "recent_deltas": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ProductCostDelta"
+      },
+      "title": "Recent Deltas",
+      "type": "array"
+     }
+    },
+    "required": [
+     "product",
+     "cost"
+    ],
+    "title": "ProductDetailResponse",
+    "type": "object"
+   },
+   "ProductListItem": {
+    "additionalProperties": false,
+    "properties": {
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "completeness": {
+      "title": "Completeness",
+      "type": "string"
+     },
+     "currency": {
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency",
+      "type": "string"
+     },
+     "delta_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Delta Pct"
+     },
+     "line_count": {
+      "minimum": 0.0,
+      "title": "Line Count",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "product_model_id": {
+      "title": "Product Model Id",
+      "type": "string"
+     },
+     "total_material_cost": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total Material Cost"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "product_model_id",
+     "code",
+     "name",
+     "line_count",
+     "completeness",
+     "currency",
+     "updated_at"
+    ],
+    "title": "ProductListItem",
+    "type": "object"
+   },
+   "ProductListResponse": {
+    "additionalProperties": false,
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ProductListItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "$ref": "#/components/schemas/PageMeta"
+     }
+    },
+    "required": [
+     "items",
+     "page"
+    ],
+    "title": "ProductListResponse",
+    "type": "object"
+   },
+   "ProductModel": {
+    "additionalProperties": false,
+    "description": "A product model: the thing whose material cost is calculated.",
+    "properties": {
+     "code": {
+      "pattern": "^[A-Z]{1,4}-[0-9]{3,5}$",
+      "title": "Code",
+      "type": "string"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "currency": {
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency",
+      "type": "string"
+     },
+     "description": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Description",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "origin": {
+      "$ref": "#/components/schemas/RecordOrigin",
+      "default": "user"
+     },
+     "product_model_id": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Product Model Id",
+      "type": "string"
+     },
+     "revision": {
+      "default": 0,
+      "minimum": 0.0,
+      "title": "Revision",
+      "type": "integer"
+     },
+     "status": {
+      "$ref": "#/components/schemas/ProductStatus",
+      "default": "active"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "product_model_id",
+     "code",
+     "name",
+     "currency",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "ProductModel",
+    "type": "object"
+   },
+   "ProductStatus": {
+    "enum": [
+     "active",
+     "archived"
+    ],
+    "title": "ProductStatus",
+    "type": "string"
+   },
+   "RecordOrigin": {
+    "description": "Where a record came from. Sample (synthetic) data is always labelled.",
+    "enum": [
+     "user",
+     "sample"
+    ],
+    "title": "RecordOrigin",
+    "type": "string"
+   },
+   "RefreshRequest": {
+    "additionalProperties": false,
+    "description": "가격 갱신: recount affected models from the current confirmed prices.",
+    "properties": {
+     "dry_run": {
+      "default": false,
+      "title": "Dry Run",
+      "type": "boolean"
+     },
+     "part_ids": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Part Ids",
+      "type": "array"
+     }
+    },
+    "title": "RefreshRequest",
+    "type": "object"
+   },
+   "RefreshResponse": {
+    "additionalProperties": false,
+    "properties": {
+     "affected": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ProductCostDelta"
+      },
+      "title": "Affected",
+      "type": "array"
+     },
+     "event": {
+      "$ref": "#/components/schemas/UpdateEvent"
+     },
+     "unchanged": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Unchanged",
+      "type": "array"
+     }
+    },
+    "required": [
+     "event"
+    ],
+    "title": "RefreshResponse",
+    "type": "object"
+   },
+   "RegisterPriceRequest": {
+    "additionalProperties": false,
+    "description": "Register one confirmed price. The same spec's older price is superseded.",
+    "properties": {
+     "currency": {
+      "anyOf": [
+       {
+        "pattern": "^[A-Z]{3}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Currency"
+     },
+     "effective_from": {
+      "format": "date",
+      "title": "Effective From",
+      "type": "string"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Note",
+      "type": "string"
+     },
+     "price_unit": {
+      "anyOf": [
+       {
+        "pattern": "^[A-Za-z0-9%가-힣/·.\\-]{1,12}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Unit"
+     },
+     "source": {
+      "default": "manual",
+      "title": "Source",
+      "type": "string"
+     },
+     "source_ref": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Ref"
+     },
+     "spec_values": {
+      "minProperties": 1,
+      "patternProperties": {
+       "^[a-z][a-z0-9_]{0,31}$": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "integer"
+         }
+        ]
+       }
+      },
+      "title": "Spec Values",
+      "type": "object"
+     },
+     "unit_price": {
+      "exclusiveMinimum": 0.0,
+      "title": "Unit Price",
+      "type": "number"
+     }
+    },
+    "required": [
+     "spec_values",
+     "unit_price",
+     "effective_from"
+    ],
+    "title": "RegisterPriceRequest",
+    "type": "object"
+   },
+   "RegisterPriceResponse": {
+    "additionalProperties": false,
+    "properties": {
+     "affected": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ProductCostDelta"
+      },
+      "title": "Affected",
+      "type": "array"
+     },
+     "observation": {
+      "$ref": "#/components/schemas/PriceObservation"
+     },
+     "quote_after": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PriceQuote"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "superseded": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PriceObservation"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "update": {
+      "$ref": "#/components/schemas/UpdateEvent"
+     }
+    },
+    "required": [
+     "observation",
+     "update"
+    ],
+    "title": "RegisterPriceResponse",
+    "type": "object"
+   },
+   "RestoreRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "reason": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "title": "RestoreRequest",
+    "type": "object"
+   },
+   "RestoreResponse": {
+    "additionalProperties": false,
+    "properties": {
+     "affected": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ProductCostDelta"
+      },
+      "title": "Affected",
+      "type": "array"
+     },
+     "event": {
+      "$ref": "#/components/schemas/UpdateEvent"
+     },
+     "restored_event": {
+      "$ref": "#/components/schemas/UpdateEvent"
+     },
+     "skipped": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Skipped",
+      "type": "array"
+     }
+    },
+    "required": [
+     "event",
+     "restored_event"
+    ],
+    "title": "RestoreResponse",
+    "type": "object"
+   },
+   "SpecDefinition": {
+    "additionalProperties": false,
+    "description": "One part-specific specification column (WO-R2-B01-0001 §1).\n\nThe set of definitions is data, never product code: no part category is\nhard-coded anywhere in the R2 tree.",
+    "properties": {
+     "key": {
+      "pattern": "^[a-z][a-z0-9_]{0,31}$",
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Label",
+      "type": "string"
+     },
+     "max_value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Value"
+     },
+     "min_value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Min Value"
+     },
+     "options": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Options",
+      "type": "array"
+     },
+     "required": {
+      "default": true,
+      "title": "Required",
+      "type": "boolean"
+     },
+     "sort_order": {
+      "default": 0,
+      "minimum": 0.0,
+      "title": "Sort Order",
+      "type": "integer"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "pattern": "^[A-Za-z0-9%가-힣/·.\\-]{1,12}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit"
+     },
+     "value_type": {
+      "$ref": "#/components/schemas/SpecValueType"
+     }
+    },
+    "required": [
+     "key",
+     "label",
+     "value_type"
+    ],
+    "title": "SpecDefinition",
+    "type": "object"
+   },
+   "SpecPriceRow": {
+    "additionalProperties": false,
+    "properties": {
+     "currency": {
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency",
+      "type": "string"
+     },
+     "effective_from": {
+      "format": "date",
+      "title": "Effective From",
+      "type": "string"
+     },
+     "observation_id": {
+      "title": "Observation Id",
+      "type": "string"
+     },
+     "price_unit": {
+      "pattern": "^[A-Za-z0-9%가-힣/·.\\-]{1,12}$",
+      "title": "Price Unit",
+      "type": "string"
+     },
+     "recorded_at": {
+      "format": "date-time",
+      "title": "Recorded At",
+      "type": "string"
+     },
+     "revision_no": {
+      "minimum": 1.0,
+      "title": "Revision No",
+      "type": "integer"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "spec_values": {
+      "patternProperties": {
+       "^[a-z][a-z0-9_]{0,31}$": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "integer"
+         }
+        ]
+       }
+      },
+      "title": "Spec Values",
+      "type": "object"
+     },
+     "state": {
+      "$ref": "#/components/schemas/ObservationState"
+     },
+     "unit_price": {
+      "exclusiveMinimum": 0.0,
+      "title": "Unit Price",
+      "type": "number"
+     }
+    },
+    "required": [
+     "observation_id",
+     "spec_values",
+     "unit_price",
+     "currency",
+     "price_unit",
+     "effective_from",
+     "recorded_at",
+     "revision_no",
+     "source",
+     "state"
+    ],
+    "title": "SpecPriceRow",
+    "type": "object"
+   },
+   "SpecPriceTable": {
+    "additionalProperties": false,
+    "properties": {
+     "currency": {
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency",
+      "type": "string"
+     },
+     "distinct_spec_count": {
+      "minimum": 0.0,
+      "title": "Distinct Spec Count",
+      "type": "integer"
+     },
+     "part_id": {
+      "title": "Part Id",
+      "type": "string"
+     },
+     "price_unit": {
+      "pattern": "^[A-Za-z0-9%가-힣/·.\\-]{1,12}$",
+      "title": "Price Unit",
+      "type": "string"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/SpecPriceRow"
+      },
+      "title": "Rows",
+      "type": "array"
+     },
+     "spec_definitions": {
+      "items": {
+       "$ref": "#/components/schemas/SpecDefinition"
+      },
+      "title": "Spec Definitions",
+      "type": "array"
+     }
+    },
+    "required": [
+     "part_id",
+     "currency",
+     "price_unit",
+     "spec_definitions",
+     "rows",
+     "distinct_spec_count"
+    ],
+    "title": "SpecPriceTable",
+    "type": "object"
+   },
+   "SpecQuery": {
+    "additionalProperties": false,
+    "properties": {
+     "spec_values": {
+      "minProperties": 1,
+      "patternProperties": {
+       "^[a-z][a-z0-9_]{0,31}$": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "integer"
+         }
+        ]
+       }
+      },
+      "title": "Spec Values",
+      "type": "object"
+     }
+    },
+    "required": [
+     "spec_values"
+    ],
+    "title": "SpecQuery",
+    "type": "object"
+   },
+   "SpecValueType": {
+    "description": "Type of one part specification column (WO-R2-B01-0001 §1).",
+    "enum": [
+     "number",
+     "integer",
+     "text",
+     "category"
+    ],
+    "title": "SpecValueType",
+    "type": "string"
+   },
+   "TrendPoint": {
+    "additionalProperties": false,
+    "properties": {
+     "date": {
+      "format": "date",
+      "title": "Date",
+      "type": "string"
+     },
+     "observations": {
+      "minimum": 0.0,
+      "title": "Observations",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "date",
+     "observations"
+    ],
+    "title": "TrendPoint",
+    "type": "object"
+   },
+   "UpdateDetailResponse": {
+    "additionalProperties": false,
+    "properties": {
+     "after": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/CostSnapshot"
+      },
+      "title": "After",
+      "type": "array"
+     },
+     "before": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/CostSnapshot"
+      },
+      "title": "Before",
+      "type": "array"
+     },
+     "event": {
+      "$ref": "#/components/schemas/UpdateEvent"
+     },
+     "restorable": {
+      "title": "Restorable",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "event",
+     "restorable"
+    ],
+    "title": "UpdateDetailResponse",
+    "type": "object"
+   },
+   "UpdateEvent": {
+    "additionalProperties": false,
+    "description": "One entry of 갱신 이력: what changed, which models it moved, how to undo.",
+    "properties": {
+     "affected": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ProductCostDelta"
+      },
+      "title": "Affected",
+      "type": "array"
+     },
+     "after_snapshot_ids": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "After Snapshot Ids",
+      "type": "array"
+     },
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "batch_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Batch Id"
+     },
+     "before_snapshot_ids": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Before Snapshot Ids",
+      "type": "array"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/UpdateKind"
+     },
+     "message": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Message",
+      "type": "string"
+     },
+     "part_ids": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Part Ids",
+      "type": "array"
+     },
+     "restored_from": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Restored From"
+     },
+     "status": {
+      "$ref": "#/components/schemas/UpdateStatus"
+     },
+     "update_id": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Update Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "update_id",
+     "at",
+     "kind",
+     "status"
+    ],
+    "title": "UpdateEvent",
+    "type": "object"
+   },
+   "UpdateKind": {
+    "description": "What produced an entry in 갱신 이력.",
+    "enum": [
+     "price_register",
+     "price_revise",
+     "price_bulk",
+     "price_import",
+     "price_void",
+     "pricing_refresh",
+     "bom_change",
+     "restore",
+     "sample_load"
+    ],
+    "title": "UpdateKind",
+    "type": "string"
+   },
+   "UpdateListItem": {
+    "additionalProperties": false,
+    "properties": {
+     "affected_count": {
+      "minimum": 0.0,
+      "title": "Affected Count",
+      "type": "integer"
+     },
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/UpdateKind"
+     },
+     "message": {
+      "default": "",
+      "title": "Message",
+      "type": "string"
+     },
+     "net_delta_amount": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Net Delta Amount"
+     },
+     "part_count": {
+      "minimum": 0.0,
+      "title": "Part Count",
+      "type": "integer"
+     },
+     "restorable": {
+      "title": "Restorable",
+      "type": "boolean"
+     },
+     "status": {
+      "$ref": "#/components/schemas/UpdateStatus"
+     },
+     "update_id": {
+      "title": "Update Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "update_id",
+     "at",
+     "kind",
+     "status",
+     "part_count",
+     "affected_count",
+     "restorable"
+    ],
+    "title": "UpdateListItem",
+    "type": "object"
+   },
+   "UpdateListResponse": {
+    "additionalProperties": false,
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/UpdateListItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "$ref": "#/components/schemas/PageMeta"
+     }
+    },
+    "required": [
+     "items",
+     "page"
+    ],
+    "title": "UpdateListResponse",
+    "type": "object"
+   },
+   "UpdateStatus": {
+    "enum": [
+     "succeeded",
+     "failed",
+     "rolled_back"
+    ],
+    "title": "UpdateStatus",
+    "type": "string"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   }
+  }
+ },
+ "info": {
+  "description": "부품 사양·단가 데이터베이스, 적응형 단가 예측, 제품 BOM 재료비 산출 (Gate A reference API).",
+  "title": "ADOP0003 R2 B0.1 — Cost Intelligence & Adaptive Pricing Engine",
+  "version": "R2 B0.1",
+  "x-contract-version": "ADOP0003-R2-B01-CONTRACT-1"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/api/v2/dashboard": {
+   "get": {
+    "operationId": "dashboard_api_v2_dashboard_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "model_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Model Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DashboardResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Dashboard"
+   }
+  },
+  "/api/v2/meta": {
+   "get": {
+    "operationId": "meta_api_v2_meta_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MetaInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Meta"
+   }
+  },
+  "/api/v2/meta/health": {
+   "get": {
+    "operationId": "health_api_v2_meta_health_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HealthResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Health"
+   }
+  },
+  "/api/v2/parts": {
+   "get": {
+    "operationId": "list_parts_api_v2_parts_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "in": "query",
+      "name": "category",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Category"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "sort",
+      "required": false,
+      "schema": {
+       "default": "name",
+       "title": "Sort",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PartListResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Parts"
+   },
+   "post": {
+    "operationId": "create_part_api_v2_parts_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PartCreateRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Part"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Part"
+   }
+  },
+  "/api/v2/parts/{ref}": {
+   "get": {
+    "operationId": "part_detail_api_v2_parts__ref__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ref",
+      "required": true,
+      "schema": {
+       "title": "Ref",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PartDetailResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Part Detail"
+   }
+  },
+  "/api/v2/parts/{ref}/estimate": {
+   "post": {
+    "operationId": "estimate_api_v2_parts__ref__estimate_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ref",
+      "required": true,
+      "schema": {
+       "title": "Ref",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SpecQuery"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EstimateResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Estimate"
+   }
+  },
+  "/api/v2/parts/{ref}/price-table": {
+   "get": {
+    "operationId": "price_table_api_v2_parts__ref__price_table_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ref",
+      "required": true,
+      "schema": {
+       "title": "Ref",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SpecPriceTable"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Price Table"
+   }
+  },
+  "/api/v2/parts/{ref}/price-trend": {
+   "get": {
+    "operationId": "price_trend_api_v2_parts__ref__price_trend_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ref",
+      "required": true,
+      "schema": {
+       "title": "Ref",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PriceTrendSeries"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Price Trend"
+   }
+  },
+  "/api/v2/parts/{ref}/prices": {
+   "post": {
+    "operationId": "register_price_api_v2_parts__ref__prices_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ref",
+      "required": true,
+      "schema": {
+       "title": "Ref",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RegisterPriceRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RegisterPriceResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Register Price"
+   }
+  },
+  "/api/v2/prices/bulk": {
+   "post": {
+    "operationId": "bulk_prices_api_v2_prices_bulk_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BulkPriceRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BulkPriceResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Bulk Prices"
+   }
+  },
+  "/api/v2/prices/export": {
+   "get": {
+    "operationId": "export_prices_api_v2_prices_export_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Export Prices"
+   }
+  },
+  "/api/v2/prices/import": {
+   "post": {
+    "operationId": "import_prices_api_v2_prices_import_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ImportRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BulkPriceResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Import Prices"
+   }
+  },
+  "/api/v2/pricing/refresh": {
+   "post": {
+    "operationId": "refresh_api_v2_pricing_refresh_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/RefreshRequest"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RefreshResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Refresh"
+   }
+  },
+  "/api/v2/products": {
+   "get": {
+    "operationId": "list_products_api_v2_products_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProductListResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Products"
+   },
+   "post": {
+    "operationId": "create_product_api_v2_products_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProductCreateRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProductDetailResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Product"
+   }
+  },
+  "/api/v2/products/{ref}": {
+   "get": {
+    "operationId": "product_detail_api_v2_products__ref__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ref",
+      "required": true,
+      "schema": {
+       "title": "Ref",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProductDetailResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Product Detail"
+   }
+  },
+  "/api/v2/products/{ref}/bom": {
+   "put": {
+    "operationId": "replace_bom_api_v2_products__ref__bom_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ref",
+      "required": true,
+      "schema": {
+       "title": "Ref",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BomReplaceRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BomReplaceResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Replace Bom"
+   }
+  },
+  "/api/v2/products/{ref}/export": {
+   "get": {
+    "operationId": "export_product_api_v2_products__ref__export_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ref",
+      "required": true,
+      "schema": {
+       "title": "Ref",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Export Product"
+   }
+  },
+  "/api/v2/scenarios": {
+   "get": {
+    "operationId": "scenarios_api_v2_scenarios_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Scenarios Api V2 Scenarios Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Scenarios"
+   }
+  },
+  "/api/v2/scenarios/pending": {
+   "delete": {
+    "operationId": "clear_pending_api_v2_scenarios_pending_delete",
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Clear Pending"
+   }
+  },
+  "/api/v2/scenarios/{scenario_id}/stage": {
+   "post": {
+    "operationId": "stage_scenario_api_v2_scenarios__scenario_id__stage_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "scenario_id",
+      "required": true,
+      "schema": {
+       "title": "Scenario Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Stage Scenario Api V2 Scenarios  Scenario Id  Stage Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Stage Scenario"
+   }
+  },
+  "/api/v2/updates": {
+   "get": {
+    "operationId": "list_updates_api_v2_updates_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UpdateListResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Updates"
+   }
+  },
+  "/api/v2/updates/{update_id}": {
+   "get": {
+    "operationId": "update_detail_api_v2_updates__update_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "update_id",
+      "required": true,
+      "schema": {
+       "title": "Update Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UpdateDetailResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Detail"
+   }
+  },
+  "/api/v2/updates/{update_id}/restore": {
+   "post": {
+    "operationId": "restore_api_v2_updates__update_id__restore_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "update_id",
+      "required": true,
+      "schema": {
+       "title": "Update Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/RestoreRequest"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RestoreResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Restore"
+   }
+  }
+ }
+}
