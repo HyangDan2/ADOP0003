@@ -14,15 +14,28 @@ R2 B0.1 제품 트리입니다. 저장소 루트의 R1.x(`backend/`, `frontend/`
 r2/
   backend/
     core/contracts/   동결 계약 (entity · DTO · enum · 버전)
-    service/          Gate A 참조 서비스 (pricing · costing · engine · transfer)
-    api/app.py        참조 API (FastAPI) + 빌드된 UI 동일 오리진 제공
+    service/          참조 서비스 (pricing · costing · engine · transfer)
+    storage/          SQLite 영속화 (db · schema · paths · records · store · persistent_engine)
+    api/app.py        API (FastAPI, SQLite 바인딩) + 빌드된 UI 동일 오리진 제공
     mock/generator.py 결정적 합성 데이터 생성기
     mock/fixtures/dataset.json  생성 결과 (커밋 대상)
   frontend/           4화면 프로토타입 (React 19 + TS + Vite, 외부 CDN 없음)
-  docs/               Gate A 패키지 문서 · OpenAPI · 스모크 증거 · 화면 캡처
-tests/r2/             계약 불변식 + 참조 API/AC 검증
+  docs/               패키지 문서 · OpenAPI · 스모크/재기동 증거 · 화면 캡처
+  tests/r2/           (저장소 루트) 계약 불변식 + 참조 API/AC + SQLite 영속화 검증
 scripts/r2/           데이터 생성 · OpenAPI export · 헤드리스 UI 스모크
 ```
+
+## 데이터 저장
+
+상태는 SQLite 파일에 저장됩니다. demo(합성)와 운영(ops)은 **파일·디렉터리가 분리**되어 있습니다.
+
+```
+<R2_DATA_DIR>/demo/adop0003-r2-demo.sqlite3    합성 데이터(기본 모드, 최초 기동 시 자동 시드)
+<R2_DATA_DIR>/ops/adop0003-r2-ops.sqlite3      운영 데이터(빈 상태로 시작, 샘플 시드 거부)
+```
+
+`R2_DATA_DIR`(기본 `var/r2`), `R2_DATA_MODE`(`demo`|`ops`), `R2_DEMO_RESET=1`(샘플 초기화).
+설계·원자성·재시작 증거: [STORAGE_PERSISTENCE](docs/STORAGE_PERSISTENCE.md).
 
 ## 실행
 

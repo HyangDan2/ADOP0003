@@ -1,14 +1,22 @@
-"""R2 B0.1 — Gate A reference API (four screens + contract tests).
+"""R2 B0.1 — reference API (four screens + contract tests).
 
 Same origin serves the built prototype and ``/api/v2`` so the offline package has
 no separate frontend server. Every number the prototype displays comes from these
 endpoints; the UI computes no price and no total.
+
+Since Gate B (WO-R2-B01-0001) the state behind these endpoints is a SQLite file:
+``create_app`` opens the store for the requested data mode, binds the persistent
+engine and hands the same engine object to every route, so 수정 → 가격 갱신 → 복원
+each commit as one transaction and survive a process restart. The demo (synthetic)
+and operational databases are two files in two directories (``storage/paths.py``);
+this module never chooses one implicitly beyond the ``demo`` default.
 """
 
 from __future__ import annotations
 
 import json
 import os
+from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -49,11 +57,15 @@ from ..core.contracts.dto import (
 from ..core.contracts.entities import Part
 from ..core.contracts.enums import UpdateKind
 from ..core.contracts.version import API_PREFIX, CONTRACT_VERSION, PRODUCT_VERSION, SCHEMA_VERSION
-from ..service.engine import ConflictError, CostIntelligenceEngine, NotFoundError
+from ..service.engine import ConflictError, NotFoundError
 from ..service.transfer import decode_base64, parse_rows, price_workbook, product_workbook
+from ..storage.paths import DataMode, StoragePaths
+from ..storage.persistent_engine import PersistentCostIntelligenceEngine
+from ..storage.store import SqliteStore
 
 FIXTURE = Path(__file__).resolve().parents[1] / "mock" / "fixtures" / "dataset.json"
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+DEMO_RESET_ENV = "R2_DEMO_RESET"
 
 
 def load_dataset(path: Path | None = None) -> dict[str, Any]:
@@ -61,15 +73,67 @@ def load_dataset(path: Path | None = None) -> dict[str, Any]:
     return json.loads(Path(target).read_text(encoding="utf-8"))
 
 
-def create_app(dataset_path: Path | None = None, *, serve_ui: bool = True) -> FastAPI:
-    engine = CostIntelligenceEngine(load_dataset(dataset_path))
+def _demo_reset_requested() -> bool:
+    return str(os.environ.get(DEMO_RESET_ENV, "")).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def open_runtime(
+    dataset_path: Path | None = None,
+    *,
+    data_dir: str | Path | None = None,
+    data_mode: str | DataMode | None = None,
+    storage_paths: StoragePaths | None = None,
+    store: SqliteStore | None = None,
+) -> tuple[SqliteStore, PersistentCostIntelligenceEngine]:
+    """Open the store for one data mode and bind the engine to it.
+
+    ``data_mode``/``data_dir`` (or ``R2_DATA_MODE``/``R2_DATA_DIR``) select the
+    physical file; the demo database is seeded with the committed synthetic dataset
+    the first time it is opened, the operational database never is. Passing ``store``
+    reuses an already opened file (its own mode wins over ``data_mode``).
+    """
+    opened = store
+    if opened is None:
+        opened = SqliteStore.open(storage_paths or StoragePaths.resolve(data_dir, data_mode))
+    dataset = load_dataset(dataset_path)
+    if _demo_reset_requested() and opened.mode is DataMode.DEMO:
+        opened.reset_demo(dataset)
+    engine = PersistentCostIntelligenceEngine(opened, dataset)
+    return opened, engine
+
+
+def create_app(
+    dataset_path: Path | None = None,
+    *,
+    serve_ui: bool = True,
+    data_dir: str | Path | None = None,
+    data_mode: str | DataMode | None = None,
+    storage_paths: StoragePaths | None = None,
+    store: SqliteStore | None = None,
+) -> FastAPI:
+    opened_store, engine = open_runtime(
+        dataset_path,
+        data_dir=data_dir,
+        data_mode=data_mode,
+        storage_paths=storage_paths,
+        store=store,
+    )
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        try:
+            yield
+        finally:
+            opened_store.close()
+
     app = FastAPI(
         title="ADOP0003 R2 B0.1 — Cost Intelligence & Adaptive Pricing Engine",
         version=PRODUCT_VERSION,
-        description="부품 사양·단가 데이터베이스, 적응형 단가 예측, 제품 BOM 재료비 산출 (Gate A reference API).",
+        description="부품 사양·단가 데이터베이스, 적응형 단가 예측, 제품 BOM 재료비 산출 (SQLite 영속화).",
+        lifespan=lifespan,
     )
     app.state.engine = engine
-
+    app.state.store = opened_store
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://127.0.0.1:5175", "http://localhost:5175"],

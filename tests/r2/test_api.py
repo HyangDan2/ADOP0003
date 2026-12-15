@@ -20,8 +20,10 @@ from r2.backend.api.app import create_app
 
 
 @pytest.fixture()
-def client() -> TestClient:
-    return TestClient(create_app())
+def client(tmp_path) -> TestClient:
+    # Every test gets its own demo database: the product now persists (WO-R2-B01-0001),
+    # so sharing one file would leak prices and history between tests.
+    return TestClient(create_app(data_dir=tmp_path / "r2-data", data_mode="demo"))
 
 
 def _products(client: TestClient) -> dict[str, dict]:
