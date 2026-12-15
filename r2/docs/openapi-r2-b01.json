@@ -3273,7 +3273,7 @@
   }
  },
  "info": {
-  "description": "부품 사양·단가 데이터베이스, 적응형 단가 예측, 제품 BOM 재료비 산출 (Gate A reference API).",
+  "description": "부품 사양·단가 데이터베이스, 적응형 단가 예측, 제품 BOM 재료비 산출 (SQLite 영속화).",
   "title": "ADOP0003 R2 B0.1 — Cost Intelligence & Adaptive Pricing Engine",
   "version": "R2 B0.1",
   "x-contract-version": "ADOP0003-R2-B01-CONTRACT-1"
