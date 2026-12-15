@@ -359,6 +359,205 @@ def test_fit_strategy_rejects_mismatched_parameters(linear_basis) -> None:
         st.fit_strategy(UpdateStrategy.WINDOWED, basis, parameters)
 
 
+# ---------------------------------------------------------------------------
+# recursive least squares numerical stability (PO-CORRECTION_ORDER-20261215-002)
+# ---------------------------------------------------------------------------
+
+
+def po_stream(seed: int, rows: int = 120) -> tuple[np.ndarray, np.ndarray]:
+    """The correction order's benign stream: intercept plus three N(0, 1) columns."""
+
+    rng = np.random.default_rng(seed)
+    design = np.column_stack([np.ones(rows), rng.normal(size=(rows, 3))])
+    target = design @ np.array([0.75, -0.25, 1.5, 0.15]) + rng.normal(
+        scale=0.025, size=rows
+    )
+    return design, target
+
+
+def weighted_reference(design: np.ndarray, target: np.ndarray, lam: float) -> np.ndarray:
+    """The exponentially weighted least squares solution the recursion must reproduce."""
+
+    weights = np.sqrt(lam ** np.arange(len(target) - 1, -1, -1))
+    reference, *_ = np.linalg.lstsq(weights[:, None] * design, weights * target, rcond=None)
+    return reference
+
+
+@pytest.mark.parametrize("seed", [1526, 7, 42])
+@pytest.mark.parametrize("lam", [1.0, 0.95, 0.90, 0.82])
+def test_forgetting_rls_stays_stable_on_the_correction_order_stream(seed: int, lam: float) -> None:
+    """Allowed forgetting factors on well conditioned data must never be called diverged.
+
+    The covariance-form recursion failed here at rows 84–87 (λ=0.90) and 48–51 (λ=0.82) with
+    ``recursive update lost a positive definite denominator`` although the weighted normal
+    equations were perfectly conditioned; the information-factor recursion must not.
+    """
+
+    design, target = po_stream(seed)
+    assert float(np.linalg.cond(design)) < 3.0
+    beta, info = st.fit_recursive_least_squares(design, target, forgetting_factor=lam)
+    assert not info.diverged, info.message
+    assert info.iterations == design.shape[0]
+    assert np.isfinite(info.condition_number)
+    assert float(np.max(np.abs(beta - weighted_reference(design, target, lam)))) <= 1e-9
+    # the recursion's own estimate agrees with the exact solve it is evidence for
+    assert info.recursion_delta is not None
+    assert info.recursion_delta <= 1e-9
+
+
+@pytest.mark.parametrize("lam", [1.0, 0.95])
+def test_the_previously_working_forgetting_factors_are_unchanged(lam: float) -> None:
+    design, target = po_stream(1526)
+    beta, info = st.fit_recursive_least_squares(design, target, forgetting_factor=lam)
+    assert not info.diverged
+    assert float(np.max(np.abs(beta - weighted_reference(design, target, lam)))) <= 1e-12
+
+
+def test_the_failure_row_is_set_by_lambda_not_by_the_data() -> None:
+    """λ=0.95 only survived the correction order because its stream stopped at 120 rows.
+
+    The covariance-form recursion failed at row 150 of the same benign stream once it was
+    allowed to continue; the information-factor recursion runs all 400 rows.
+    """
+
+    rng = np.random.default_rng(1526)
+    rows = 400
+    design = np.column_stack([np.ones(rows), rng.normal(size=(rows, 3))])
+    target = design @ np.array([0.75, -0.25, 1.5, 0.15]) + rng.normal(scale=0.025, size=rows)
+    beta, info = st.fit_recursive_least_squares(design, target, forgetting_factor=0.95)
+    assert not info.diverged, info.message
+    assert info.iterations == rows
+    assert float(np.max(np.abs(beta - weighted_reference(design, target, 0.95)))) <= 1e-9
+
+
+@pytest.mark.parametrize("parameters", [10, 40, 60])
+def test_a_wide_design_stays_positive_definite_under_forgetting(parameters: int) -> None:
+    """Positive definiteness must not depend on how many parameters the design carries."""
+
+    rng = np.random.default_rng(23)
+    rows = 240
+    design = np.column_stack([np.ones(rows), rng.normal(size=(rows, parameters - 1))])
+    target = design @ rng.normal(size=parameters) + rng.normal(scale=0.025, size=rows)
+    for lam in (0.95, 0.90, 0.82):
+        beta, info = st.fit_recursive_least_squares(design, target, forgetting_factor=lam)
+        assert not info.diverged, (lam, info.message)
+        assert float(np.max(np.abs(beta - weighted_reference(design, target, lam)))) <= 1e-6
+
+
+def test_zero_rows_do_not_break_the_information_factor() -> None:
+    """A stream that pauses (rows of zeros) keeps its information instead of blowing up."""
+
+    design, target = po_stream(11)
+    paused = design.copy()
+    paused[40:60] = 0.0
+    beta, info = st.fit_recursive_least_squares(paused, target, forgetting_factor=0.90)
+    assert not info.diverged, info.message
+    assert float(np.max(np.abs(beta - weighted_reference(paused, target, 0.90)))) <= 1e-9
+
+
+@pytest.mark.parametrize("seed", [0, 1, 7])
+def test_rank_one_cholesky_update_matches_a_fresh_factorisation(seed: int) -> None:
+    rng = np.random.default_rng(seed)
+    rows, parameters = 8, 5
+    base = rng.normal(size=(rows, parameters))
+    factor = np.linalg.cholesky(base.T @ base)
+    row = rng.normal(size=parameters)
+    updated = st.rank_one_cholesky_update(factor, row)
+    assert np.allclose(updated, np.tril(updated))
+    assert np.allclose(updated @ updated.T, base.T @ base + np.outer(row, row))
+    assert np.all(np.diag(updated) > 0.0)
+    # the two triangular solves it feeds are a plain solve of the same system
+    rhs = rng.normal(size=parameters)
+    solution = st.back_substitution(updated, st.forward_substitution(updated, rhs))
+    assert np.allclose(solution, np.linalg.solve(updated @ updated.T, rhs))
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf])
+def test_a_non_finite_target_is_still_reported_as_diverged(bad: float) -> None:
+    design, target = po_stream(7)
+    target = target.copy()
+    target[60] = bad
+    beta, info = st.fit_recursive_least_squares(design, target, forgetting_factor=0.90)
+    assert info.diverged, "a non-finite measurement must never be returned as an estimate"
+    assert info.iterations == 61
+    assert info.message
+    assert not np.all(np.isfinite(beta))
+
+
+def test_a_non_finite_design_row_is_still_reported_as_diverged() -> None:
+    design, target = po_stream(7)
+    design = design.copy()
+    design[30, 2] = np.nan
+    beta, info = st.fit_recursive_least_squares(design, target, forgetting_factor=0.90)
+    assert info.diverged
+    assert info.iterations == 31
+    assert info.message
+
+
+def test_a_runaway_stream_still_trips_the_coefficient_bound() -> None:
+    design, target = po_stream(7)
+    runaway = target * 1.0e14
+    beta, info = st.fit_recursive_least_squares(design, runaway, forgetting_factor=1.0)
+    assert info.diverged
+    assert "coefficient bound" in info.message
+    assert info.iterations >= 1
+
+
+@pytest.mark.parametrize("prior", [0.0, -1.0])
+def test_a_non_positive_prior_covariance_is_refused(prior: float) -> None:
+    """The policy already requires a positive prior; the learner must not guess one."""
+
+    design, target = po_stream(7)
+    with pytest.raises(st.StrategyError):
+        st.fit_recursive_least_squares(
+            design, target, forgetting_factor=0.90, prior_covariance=prior
+        )
+
+
+def test_a_rank_deficient_design_is_reported_but_not_discarded() -> None:
+    """A constant or duplicated column is solvable (minimum-norm) and must not diverge."""
+
+    design, target = po_stream(42)
+    duplicate = np.column_stack([design, design[:, 2]])
+    assert st.numerical_rank(duplicate) == duplicate.shape[1] - 1
+    beta, info = st.fit_recursive_least_squares(duplicate, target, forgetting_factor=0.90)
+    assert not info.diverged, info.message
+    assert np.isfinite(info.condition_number)
+    predicted = duplicate @ beta
+    reference = weighted_reference(duplicate, target, 0.90)
+    assert np.allclose(predicted, duplicate @ reference, atol=1e-8)
+
+
+@pytest.mark.parametrize("lam", [0.95, 0.90, 0.82])
+def test_an_unidentifiable_direction_does_not_wind_up(lam: float) -> None:
+    """A dummy-level design under forgetting keeps the prior mean in its null direction.
+
+    The engine's own basis keeps every dummy level, so one direction of the design is
+    never excited. Undamped exponential forgetting makes that direction's information
+    decay as ``λ**k``, which turns the estimate's null component into 1/λ**k and would
+    trip the coefficient bound after a few hundred rows — the same false divergence in
+    another guise. The prior's information therefore keeps its level.
+    """
+
+    rng = np.random.default_rng(7)
+    rows = 600
+    mode = rng.integers(0, 2, rows).astype(float)
+    design = np.column_stack(
+        [1.0 - mode, mode, rng.normal(size=rows), rng.normal(size=rows), np.ones(rows)]
+    )
+    target = 10.0 + 2.0 * design[:, 2] + 3.0 * design[:, 3] + 5.0 * mode
+    target = target + rng.normal(scale=0.05, size=rows)
+    assert st.numerical_rank(design) == design.shape[1] - 1
+    beta, info = st.fit_recursive_least_squares(design, target, forgetting_factor=lam)
+    assert not info.diverged, info.message
+    assert float(np.max(np.abs(beta))) < 1.0e3
+    # the recursion's own estimate stays bounded too (it is what the bound check sees)
+    assert info.recursion_delta is not None
+    assert info.recursion_delta < 1.0e3
+    reference = weighted_reference(design, target, lam)
+    assert np.allclose(design @ beta, design @ reference, atol=1e-6)
+
+
 def test_strategy_fit_metrics_and_digest_are_reproducible(linear_basis) -> None:
     basis, _model, _synthetic = linear_basis
     first = st.fit_strategy(UpdateStrategy.RLS, basis)

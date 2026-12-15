@@ -636,6 +636,55 @@ def fit_windowed_least_squares(
     )
 
 
+def forward_substitution(factor: np.ndarray, rhs: np.ndarray) -> np.ndarray:
+    """Solve ``L z = rhs`` for the lower-triangular information factor ``L``."""
+
+    solution = np.zeros_like(rhs)
+    for index in range(rhs.size):
+        residual = float(rhs[index]) - float(factor[index, :index] @ solution[:index])
+        solution[index] = residual / factor[index, index]
+    return solution
+
+
+def back_substitution(factor: np.ndarray, rhs: np.ndarray) -> np.ndarray:
+    """Solve ``Lᵀ x = rhs`` for the lower-triangular information factor ``L``."""
+
+    solution = np.zeros_like(rhs)
+    for index in range(rhs.size - 1, -1, -1):
+        residual = float(rhs[index]) - float(factor[index + 1:, index] @ solution[index + 1:])
+        solution[index] = residual / factor[index, index]
+    return solution
+
+
+def rank_one_cholesky_update(factor: np.ndarray, row: np.ndarray) -> np.ndarray:
+    """Cholesky factor of ``L Lᵀ + row rowᵀ`` in ``O(p²)`` (Givens rotations).
+
+    The factor's diagonal is rebuilt as ``hypot(L[k, k], row[k])`` instead of being
+    obtained by subtracting two nearly equal numbers, which is what keeps the recursive
+    estimator's information matrix positive definite in floating point.
+    """
+
+    updated = np.array(factor, dtype=float, copy=True)
+    residual = np.array(row, dtype=float, copy=True)
+    for index in range(updated.shape[0]):
+        diagonal = float(updated[index, index])
+        radius = math.hypot(diagonal, float(residual[index]))
+        if not math.isfinite(radius):
+            updated[index, index] = float("nan")
+            return updated
+        if not diagonal > 0.0:  # pragma: no cover - only reached after underflow
+            updated[index, index] = 0.0
+            return updated
+        cosine = radius / diagonal
+        sine = float(residual[index]) / diagonal
+        updated[index, index] = radius
+        if index + 1 < updated.shape[0]:
+            column = (updated[index + 1:, index] + sine * residual[index + 1:]) / cosine
+            residual[index + 1:] = cosine * residual[index + 1:] - sine * column
+            updated[index + 1:, index] = column
+    return updated
+
+
 def fit_recursive_least_squares(
     design: np.ndarray,
     target: np.ndarray,
@@ -644,13 +693,35 @@ def fit_recursive_least_squares(
     prior_covariance: float = DEFAULT_PRIOR_COVARIANCE,
     divergence_bound: float = DIVERGENCE_BOUND,
 ) -> tuple[np.ndarray, FitInfo]:
-    """Recursive least squares by rank-one (Sherman–Morrison) updates.
+    """Recursive least squares by rank-one updates of a square-root information factor.
 
-    Each row updates the estimate and the inverse covariance in ``O(p²)``, so the same
-    code path can absorb one observation at a time. With ``forgetting_factor == 1`` the
-    fixed point is the least squares solution of the same rows; with a factor below one
-    every observation carries the weight ``λ**(n-1-i)``, so recent rows dominate — which
-    is what the estimator is for on a drifting process.
+    Each row updates the estimate and the factor of the weighted information matrix
+    ``G_k = λ G_{k-1} + x xᵀ`` (started at ``I / prior_covariance``) in ``O(p²)``, so the
+    same code path can absorb one observation at a time. With ``forgetting_factor == 1``
+    the fixed point is the least squares solution of the same rows; with a factor below
+    one every observation carries the weight ``λ**(n-1-i)``, so recent rows dominate —
+    which is what the estimator is for on a drifting process.
+
+    Why the information factor and not the inverse covariance: the covariance-form
+    recursion (``P ← (P − K xᵀ P) / λ``) is the same estimator but not the same
+    computation. It produces each step's inverse covariance as the difference of two
+    nearly equal matrices, and dividing by ``λ < 1`` amplifies the round-off that
+    survives. With the default prior covariance (``1e12``) the factor spans twelve
+    decades from the first row onwards, so after a few dozen rows ``P`` stops being
+    positive definite, gain denominator ``λ + xᵀ P x`` turns negative, and a run whose
+    weighted normal equations are perfectly conditioned is reported as diverged
+    (``PO-CORRECTION_ORDER-20261215-002``). Carrying the Cholesky factor of ``G`` and
+    rebuilding its diagonal by ``hypot`` keeps the estimate positive definite for
+    every finite input, and the factor can only lose its positive diagonal when the
+    input itself is not finite — which is still reported as diverged.
+
+    The prior's own information (``1 / prior_covariance``) is not faded: a pivot that
+    no row has excited would otherwise decay as ``λ**k / prior_covariance`` and amplify
+    the round-off in that direction by the same factor, which is the winding-up that
+    makes a design with an unidentifiable direction (a categorical factor's dummy
+    levels, say) drift without bound under a forgetting factor. Keeping the pivot at
+    the prior's level holds such a direction at the prior mean. Directions the data
+    does excite are many orders of magnitude above that level and are untouched.
 
     The same pass also accumulates the weighted normal equations. The returned
     coefficients are the exact solution of those equations: the recursive estimate is
@@ -665,9 +736,14 @@ def fit_recursive_least_squares(
         raise StrategyError("forgetting_factor must be within (0, 1]")
     if design.shape[0] == 0:
         raise StrategyError("recursive least squares needs at least one row")
+    if not float(prior_covariance) > 0.0:
+        raise StrategyError("prior_covariance must be strictly positive")
     lam = float(forgetting_factor)
     n_parameters = design.shape[1]
-    covariance = np.eye(n_parameters) * float(prior_covariance)
+    root = math.sqrt(lam)
+    prior_root = 1.0 / math.sqrt(float(prior_covariance))
+    diagonal_positions = np.diag_indices(n_parameters)
+    factor = np.eye(n_parameters) * prior_root
     beta = np.zeros(n_parameters)
     gram = np.zeros((n_parameters, n_parameters))
     rhs = np.zeros(n_parameters)
@@ -676,19 +752,17 @@ def fit_recursive_least_squares(
         iterations += 1
         gram = lam * gram + np.outer(row, row)
         rhs = lam * rhs + float(value) * row
-        projected = covariance @ row
-        denominator = lam + float(row @ projected)
-        if denominator <= 0.0 or not math.isfinite(denominator):
+        factor = rank_one_cholesky_update(factor * root, row)
+        factor[diagonal_positions] = np.maximum(factor[diagonal_positions], prior_root)
+        if not np.all(np.isfinite(factor)):
             return beta, FitInfo(
                 diverged=True,
-                message="recursive update lost a positive definite denominator",
+                message="recursive update produced a non-finite information factor",
                 condition_number=float("inf"),
                 iterations=iterations,
             )
-        gain = projected / denominator
-        beta = beta + gain * (float(value) - float(row @ beta))
-        covariance = (covariance - np.outer(gain, projected)) / lam
-        if not (np.all(np.isfinite(beta)) and np.all(np.isfinite(covariance))):
+        beta = back_substitution(factor, forward_substitution(factor, rhs))
+        if not np.all(np.isfinite(beta)):
             return beta, FitInfo(
                 diverged=True,
                 message="recursive update produced a non-finite state",
@@ -1587,6 +1661,7 @@ __all__ = [
     "StrategyError",
     "StrategyFit",
     "StrategyParameters",
+    "back_substitution",
     "build_design_basis",
     "build_stream",
     "checksum_convention",
@@ -1601,10 +1676,12 @@ __all__ = [
     "fit_recursive_least_squares",
     "fit_strategy",
     "fit_windowed_least_squares",
+    "forward_substitution",
     "make_controlled_stream",
-    "numerical_rank",
-    "singular_values",
     "materialise_strategy_model",
+    "numerical_rank",
+    "rank_one_cholesky_update",
     "resolve_strategy_parameters",
     "run_controlled_comparison",
+    "singular_values",
 ]
