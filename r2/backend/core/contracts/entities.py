@@ -30,6 +30,7 @@ from .enums import (
     ObservationState,
     PartStatus,
     PriceBasis,
+    PriceKind,
     PriceMode,
     PriceSource,
     PricingAlgorithm,
@@ -237,6 +238,71 @@ class PricingModel(_Strict):
         return self
 
 
+class PriceEvidence(_Strict):
+    """Why a unit price is what it is — the 근거 attached to every quote and line.
+
+    Gate B (WO-R2-B01-0002 §2 "제품 단가 근거") requires that a number shown on a
+    product can be traced back to the record it came from: which confirmed
+    observation (and from what date and source), which learned model, which
+    similar specification, or which BOM line typed the price by hand. A block
+    carries the same object with ``kind=none`` plus its issues and reason.
+
+    ``stale`` never blocks a price (PO policy 3 keeps the old price, it does not
+    expire it) — it only marks how old the 적용일 is so the screen can say so.
+    """
+
+    basis: PriceBasis
+    kind: PriceKind
+    as_of: date | None = None
+    #: confirmed: the observation the number came from.
+    observation_id: str | None = None
+    effective_from: date | None = None
+    source: PriceSource | None = None
+    source_ref: str | None = Field(default=None, max_length=120)
+    revision_no: int | None = Field(default=None, ge=1)
+    age_days: int | None = Field(default=None, ge=0)
+    stale: bool = False
+    #: estimated_model: the learned relation that produced the number.
+    model_id: str | None = None
+    model_trained_at: datetime | None = None
+    training_observations: int | None = Field(default=None, ge=0)
+    #: estimated_similar: how far the substitute specification is (synthetic reference only).
+    similar_distance: float | None = Field(default=None, ge=0)
+    #: fixed: the provenance text of the BOM line's own price.
+    provenance: str = Field(default="", max_length=120)
+    note: str = Field(default="", max_length=300)
+
+    @model_validator(mode="after")
+    def _check_kind(self) -> "PriceEvidence":
+        expected = {
+            PriceBasis.CONFIRMED: PriceKind.CONFIRMED,
+            PriceBasis.ESTIMATED_MODEL: PriceKind.ESTIMATED,
+            PriceBasis.ESTIMATED_SIMILAR: PriceKind.ESTIMATED,
+            PriceBasis.CONTRACT_FIXED: PriceKind.FIXED,
+            PriceBasis.NEEDS_REVIEW: PriceKind.NONE,
+        }[self.basis]
+        if self.kind is not expected:
+            raise ValueError(f"basis {self.basis} needs kind {expected}, got {self.kind}")
+        if self.kind is PriceKind.CONFIRMED:
+            if self.observation_id is None or self.effective_from is None:
+                raise ValueError("confirmed evidence must cite the observation and its 적용일")
+        elif self.kind is PriceKind.ESTIMATED:
+            if self.basis is PriceBasis.ESTIMATED_MODEL and self.model_id is None:
+                raise ValueError("estimated_model evidence must cite its model")
+            if self.basis is PriceBasis.ESTIMATED_SIMILAR and self.similar_distance is None:
+                raise ValueError("estimated_similar evidence must state the distance it used")
+            if self.observation_id is not None:
+                raise ValueError("estimated evidence must not cite a confirmed observation")
+        elif self.kind is PriceKind.FIXED:
+            if self.observation_id is not None or self.model_id is not None:
+                raise ValueError("fixed evidence cites neither observation nor model")
+        if self.age_days is not None and self.effective_from is None:
+            raise ValueError("age_days needs an 적용일 to count from")
+        if self.stale and self.age_days is None:
+            raise ValueError("a stale price must state its age")
+        return self
+
+
 class PriceQuote(_Strict):
     """A price answer for one part+specification, with its basis attached.
 
@@ -256,6 +322,7 @@ class PriceQuote(_Strict):
     confidence: float | None = Field(default=None, ge=0, le=1)
     issues: tuple[IssueCode, ...] = ()
     notes: tuple[str, ...] = ()
+    evidence: PriceEvidence | None = None
     computed_at: datetime
 
     @model_validator(mode="after")
@@ -317,6 +384,8 @@ class BomLine(_Strict):
     price_mode: PriceMode = PriceMode.AUTO
     fixed_unit_price: float | None = Field(default=None, gt=0)
     fixed_currency: CurrencyCode | None = None
+    #: PO policy 4 — a fixed price is applied only where its provenance is stated.
+    fixed_source: str | None = Field(default=None, max_length=60)
     note: str = Field(default="", max_length=200)
     sort_order: int = Field(default=0, ge=0)
 
@@ -328,6 +397,8 @@ class BomLine(_Strict):
                 raise ValueError("a fixed-price line needs fixed_unit_price and fixed_currency")
         elif self.fixed_unit_price is not None or self.fixed_currency is not None:
             raise ValueError("an auto-price line must not carry a fixed price")
+        if self.price_mode is not PriceMode.FIXED and self.fixed_source is not None:
+            raise ValueError("an auto-price line must not carry a fixed price source")
         for key, value in self.spec_values.items():
             if isinstance(value, (int, float)) and not isinstance(value, bool):
                 _finite(value, f"spec_values[{key}]")
@@ -351,6 +422,9 @@ class BomLineCost(_Strict):
     model_id: str | None = None
     source_observation_id: str | None = None
     issues: tuple[IssueCode, ...] = ()
+    evidence: PriceEvidence | None = None
+    #: Human-readable reason a line could not be priced (PO policy 1/2/4/6).
+    reason: str = Field(default="", max_length=300)
 
     @model_validator(mode="after")
     def _check_line_cost(self) -> "BomLineCost":
@@ -479,6 +553,54 @@ class ProductCostDelta(_Strict):
                 raise ValueError("an incomplete delta must not present an after total")
             if self.delta_amount is not None or self.delta_pct is not None:
                 raise ValueError("an incomplete delta must not present a numeric change")
+        return self
+
+
+class BomLineDelta(_Strict):
+    """One BOM line whose price or cost moved in a recalculation (재계산 증빙).
+
+    A product-level delta says *how much* a model moved; this says *which line*
+    moved it and with which evidence on each side, so the 갱신 이력 screen can
+    explain a change without recomputing anything (boundary rule B-15).
+    """
+
+    product_model_id: str = Field(min_length=1, max_length=40)
+    bom_line_id: str = Field(min_length=1, max_length=40)
+    part_id: str = Field(min_length=1, max_length=40)
+    part_name: str = Field(min_length=1, max_length=80)
+    before_basis: PriceBasis
+    after_basis: PriceBasis
+    before_unit_price: float | None = Field(default=None, gt=0)
+    after_unit_price: float | None = Field(default=None, gt=0)
+    delta_unit_price: float | None = None
+    before_line_cost: float | None = Field(default=None, ge=0)
+    after_line_cost: float | None = Field(default=None, ge=0)
+    delta_line_cost: float | None = None
+    after_observation_id: str | None = None
+    after_model_id: str | None = None
+
+    @model_validator(mode="after")
+    def _check_line_delta(self) -> "BomLineDelta":
+        if self.after_basis is PriceBasis.NEEDS_REVIEW:
+            if self.after_unit_price is not None or self.after_line_cost is not None:
+                raise ValueError("an unpriced after-state must not carry a price")
+            if self.delta_unit_price is not None or self.delta_line_cost is not None:
+                raise ValueError("an unpriced after-state has no numeric change")
+            return self
+        if self.after_unit_price is None or self.after_line_cost is None:
+            raise ValueError("a priced after-state must carry its price and cost")
+        if self.before_unit_price is not None:
+            delta = round(self.after_unit_price - self.before_unit_price, 4)
+            if self.delta_unit_price is None or abs(self.delta_unit_price - delta) > 1e-6:
+                raise ValueError(f"delta_unit_price must equal {delta}")
+        elif self.delta_unit_price is not None:
+            raise ValueError("no unit price change is defined without a before price")
+        if self.before_line_cost is not None:
+            delta = round(self.after_line_cost - self.before_line_cost, 2)
+            if self.delta_line_cost is None or abs(self.delta_line_cost - delta) > 0.011:
+                raise ValueError(f"delta_line_cost must equal {delta}")
+        elif self.delta_line_cost is not None:
+            raise ValueError("no line cost change is defined without a before cost")
         return self
 
 

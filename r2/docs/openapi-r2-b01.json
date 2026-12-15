@@ -51,6 +51,16 @@
       "title": "Currency",
       "type": "string"
      },
+     "evidence": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PriceEvidence"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "issues": {
       "default": [],
       "items": {
@@ -105,6 +115,12 @@
      "quantity_unit": {
       "pattern": "^[A-Za-z0-9%가-힣/·.\\-]{1,12}$",
       "title": "Quantity Unit",
+      "type": "string"
+     },
+     "reason": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Reason",
       "type": "string"
      },
      "source_observation_id": {
@@ -163,6 +179,144 @@
     "title": "BomLineCost",
     "type": "object"
    },
+   "BomLineDelta": {
+    "additionalProperties": false,
+    "description": "One BOM line whose price or cost moved in a recalculation (재계산 증빙).\n\nA product-level delta says *how much* a model moved; this says *which line*\nmoved it and with which evidence on each side, so the 갱신 이력 screen can\nexplain a change without recomputing anything (boundary rule B-15).",
+    "properties": {
+     "after_basis": {
+      "$ref": "#/components/schemas/PriceBasis"
+     },
+     "after_line_cost": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "After Line Cost"
+     },
+     "after_model_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "After Model Id"
+     },
+     "after_observation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "After Observation Id"
+     },
+     "after_unit_price": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "After Unit Price"
+     },
+     "before_basis": {
+      "$ref": "#/components/schemas/PriceBasis"
+     },
+     "before_line_cost": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Before Line Cost"
+     },
+     "before_unit_price": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Before Unit Price"
+     },
+     "bom_line_id": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Bom Line Id",
+      "type": "string"
+     },
+     "delta_line_cost": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Delta Line Cost"
+     },
+     "delta_unit_price": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Delta Unit Price"
+     },
+     "part_id": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Part Id",
+      "type": "string"
+     },
+     "part_name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Part Name",
+      "type": "string"
+     },
+     "product_model_id": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Product Model Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "product_model_id",
+     "bom_line_id",
+     "part_id",
+     "part_name",
+     "before_basis",
+     "after_basis"
+    ],
+    "title": "BomLineDelta",
+    "type": "object"
+   },
    "BomLineInput": {
     "additionalProperties": false,
     "properties": {
@@ -177,6 +331,18 @@
        }
       ],
       "title": "Fixed Currency"
+     },
+     "fixed_source": {
+      "anyOf": [
+       {
+        "maxLength": 60,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fixed Source"
      },
      "fixed_unit_price": {
       "anyOf": [
@@ -875,7 +1041,9 @@
      "unit_mismatch",
      "currency_mismatch",
      "invalid_quantity",
-     "model_unavailable"
+     "model_unavailable",
+     "fixed_source_required",
+     "similar_needs_approval"
     ],
     "title": "IssueCode",
     "type": "string"
@@ -1586,6 +1754,169 @@
     "title": "PriceBasis",
     "type": "string"
    },
+   "PriceEvidence": {
+    "additionalProperties": false,
+    "description": "Why a unit price is what it is — the 근거 attached to every quote and line.\n\nGate B (WO-R2-B01-0002 §2 \"제품 단가 근거\") requires that a number shown on a\nproduct can be traced back to the record it came from: which confirmed\nobservation (and from what date and source), which learned model, which\nsimilar specification, or which BOM line typed the price by hand. A block\ncarries the same object with ``kind=none`` plus its issues and reason.\n\n``stale`` never blocks a price (PO policy 3 keeps the old price, it does not\nexpire it) — it only marks how old the 적용일 is so the screen can say so.",
+    "properties": {
+     "age_days": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Age Days"
+     },
+     "as_of": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of"
+     },
+     "basis": {
+      "$ref": "#/components/schemas/PriceBasis"
+     },
+     "effective_from": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Effective From"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/PriceKind"
+     },
+     "model_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model Id"
+     },
+     "model_trained_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model Trained At"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Note",
+      "type": "string"
+     },
+     "observation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Observation Id"
+     },
+     "provenance": {
+      "default": "",
+      "maxLength": 120,
+      "title": "Provenance",
+      "type": "string"
+     },
+     "revision_no": {
+      "anyOf": [
+       {
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Revision No"
+     },
+     "similar_distance": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Similar Distance"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PriceSource"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "source_ref": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Ref"
+     },
+     "stale": {
+      "default": false,
+      "title": "Stale",
+      "type": "boolean"
+     },
+     "training_observations": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Training Observations"
+     }
+    },
+    "required": [
+     "basis",
+     "kind"
+    ],
+    "title": "PriceEvidence",
+    "type": "object"
+   },
    "PriceInputRow": {
     "additionalProperties": false,
     "properties": {
@@ -1696,6 +2027,17 @@
     ],
     "title": "PriceInputRow",
     "type": "object"
+   },
+   "PriceKind": {
+    "description": "확정가 / 추정가 / 고정 단가 / 없음 — what a number *is*, not how it was found.\n\n``basis`` says which rule produced a price; ``kind`` says whether the user may\nread it as a measured fact, an estimate, or a contract figure typed into this\nBOM line (WO-R2-B01-0002 §2 \"실제 가격과 추정 가격을 명확하게 구분한다\").",
+    "enum": [
+     "confirmed",
+     "estimated",
+     "fixed",
+     "none"
+    ],
+    "title": "PriceKind",
+    "type": "string"
    },
    "PriceObservation": {
     "additionalProperties": false,
@@ -1859,6 +2201,16 @@
       "pattern": "^[A-Z]{3}$",
       "title": "Currency",
       "type": "string"
+     },
+     "evidence": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PriceEvidence"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "issues": {
       "default": [],
@@ -2801,6 +3153,18 @@
    "SpecPriceRow": {
     "additionalProperties": false,
     "properties": {
+     "age_days": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Age Days"
+     },
      "currency": {
       "pattern": "^[A-Z]{3}$",
       "title": "Currency",
@@ -2810,6 +3174,11 @@
       "format": "date",
       "title": "Effective From",
       "type": "string"
+     },
+     "in_effect": {
+      "default": true,
+      "title": "In Effect",
+      "type": "boolean"
      },
      "observation_id": {
       "title": "Observation Id",
@@ -2852,6 +3221,11 @@
       },
       "title": "Spec Values",
       "type": "object"
+     },
+     "stale": {
+      "default": false,
+      "title": "Stale",
+      "type": "boolean"
      },
      "state": {
       "$ref": "#/components/schemas/ObservationState"
@@ -3008,6 +3382,14 @@
      },
      "event": {
       "$ref": "#/components/schemas/UpdateEvent"
+     },
+     "line_changes": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/BomLineDelta"
+      },
+      "title": "Line Changes",
+      "type": "array"
      },
      "restorable": {
       "title": "Restorable",

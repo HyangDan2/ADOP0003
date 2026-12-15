@@ -14,6 +14,7 @@ from pydantic import Field, model_validator
 from .entities import (
     AttentionRow,
     BomLineCost,
+    BomLineDelta,
     CostComposition,
     CostSnapshot,
     CurrencyCode,
@@ -154,6 +155,11 @@ class SpecPriceRow(_Strict):
     revision_no: int = Field(ge=1)
     source: str
     state: ObservationState
+    #: PO policy 3 — keep the 적용일 visible and mark an old or not-yet-effective price
+    #: instead of inventing an expiry date.
+    in_effect: bool = True
+    age_days: int | None = Field(default=None, ge=0)
+    stale: bool = False
 
 
 class SpecPriceTable(_Strict):
@@ -326,6 +332,7 @@ class BomLineInput(_Strict):
     price_mode: str = Field(default="auto", pattern=r"^(auto|fixed)$")
     fixed_unit_price: float | None = Field(default=None, gt=0)
     fixed_currency: CurrencyCode | None = None
+    fixed_source: str | None = Field(default=None, max_length=60)
     note: str = Field(default="", max_length=200)
 
 
@@ -378,6 +385,8 @@ class UpdateDetailResponse(_Strict):
     before: tuple[CostSnapshot, ...] = ()
     after: tuple[CostSnapshot, ...] = ()
     restorable: bool
+    #: 재계산 증빙 — which BOM lines moved, with the evidence on each side.
+    line_changes: tuple[BomLineDelta, ...] = ()
 
 
 class RestoreRequest(_Strict):
