@@ -1,0 +1,17 @@
+# ADOP0003 R1.1 Acceptance Review — 초설이
+
+- 지시: ADOP0003-CO-0004
+- 제품: `ce273ea25d123680acccca096b95cd0d78070f86` · `feat/r1.1-engine-intelligence`
+- 판정: **HOLD / UAT READY 미선언**. RLS 저망각계수 조사와 원본 Linux 패키지 인수·실행이 남았다. Windows/macOS/물리 폐쇄망 미실기는 이 HOLD의 사유가 아니다.
+- R1.0 제품·아티팩트·UAT는 그대로. R1.2, main, 정식 Release 미착수. UAT 승인은 향단이 권한.
+
+| 영역 | 증거 및 판정 |
+| --- | --- |
+| R1.0 회귀·100% 합계·런타임 | 초설이 직접 후보 소스 표적 실행 25/25 PASS. OLS/Ridge/Lasso 기본 동작, 100% 유계 합계와 불가능 입력, 단건 조회 경로, 승격·롤백 포인터/스냅샷, 중단 작업 복구, 레지스트리 복원, R1.0 마이그레이션 백업 및 손상 격리 검증. 클라우드 Linux x86_64 CPython 3.12, 런타임은 기존 검증 wheel 기반이며 실제 R1.1 배포본 실행과 구분한다. |
+| 적응 수치 | 표적 테스트 6/6 PASS. 별도 가중 최소제곱 기준(120 합성행, seeds 1526/7/42)에서 RLS λ=1.00/0.95 오차 최대 4.67e-15, SGD(λ=0.95) 가중 잔차 비율 최대 1.000061. RLS λ=0.90/0.82는 각각 3/3 발산 판정 재현(가중 조건수 1.45–2.14). 안전한 fallback/승격 여부와 실제 사용 영향 확인 전 미해결. [수치 교정 오더](../docs/collaboration/po/PO-CORRECTION_ORDER-20261215-002.md). |
+| 조합 검색 | 범주 레벨 ID에 140이 포함될 때 숫자값 140만 가정하는 테스트 실패를 실 SQLite로 재현. 기존 검색 명세 유지, 테스트만 국소 교정 요청. 과거 간헐 실행의 실데이터는 없어 동일 원인으로 확정하지 않는다. [테스트 교정 오더](../docs/collaboration/po/PO-CORRECTION_ORDER-20261215-001.md). |
+| 대용량 | Pickle 보고(동일 후보, 14,300/100,100 조합/측정): 단건 p95 6.57 ms, 1,000건 예측 0.599 s, peak RSS 815.7 MB. 무CV fit 상단 19.74 s는 2회 표본, CV5는 최종 19.16 s이나 환경/실행에 따라 19~42 s 보고. 원본 benchmark JSON 인계 후 수치 판독; 강건한 p95 또는 사용자 장비 보장 아님. |
+| 패키지 | Pickle 보고 Linux x86_64/CPython 3.12 원본 SHA-256 `2f1c6e57b563ffd640660e37a149a60a30cef3460c9cec1d02652c95cd362a69`. Drive 사본 및 독립 설치·실행 **대기**, 스크립트·원시 증거 번들 요청. 재빌드하지 않는다. |
+| OS 실기 | Windows/macOS 네이티브, 물리 폐쇄망 **NOT RUN**. Windows 포터블 2종 별도 발주; 빌드/검증 판정 분리. |
+
+Pickle의 807 백엔드·132 프런트엔드 및 통합/패키징 보고는 개발자 보고로 분리 인수했다; 전체 반복하지 않았다. [엔지니어 Closure](../docs/collaboration/pickle/ADOP0003-R11-CLOSURE-REPORT.md) · [R1.1 UAT Guide](../docs/collaboration/po/ADOP0003-R11-PO-UAT-GUIDE.md) · [원본 인계 및 Windows 오더](../docs/collaboration/po/PO-WORK_ORDER-20261215-001.md). 공식 Release/UAT 승인 문서가 아니다.
