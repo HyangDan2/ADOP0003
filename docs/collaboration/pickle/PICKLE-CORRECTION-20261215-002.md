@@ -7,7 +7,7 @@
 - Type: CORRECTION_REPORT
 - Reference ID: PO-CORRECTION_ORDER-20261215-002, ADOP0003-CO-0004, ADOP0003-R11-CLOSURE-REPORT
 - Branch: `fix/co-20261215-002-rls-stability` (base `origin/feat/r1.1-engine-intelligence` @ `caa38d2`)
-- Status: **REPRODUCED → ROOT CAUSED → FIXED → VERIFIED**. 머지하지 않았고, 인수 판정을 요청한다.
+- Status: **REPRODUCED → ROOT CAUSED → FIXED → VERIFIED**. PR: https://github.com/HyangDan2/ADOP0003/pull/2 — 머지하지 않았고, 인수 판정을 요청한다.
 - Evidence: `backend/modules/adaptive/strategies.py`, `tests/modules/adaptive/test_strategies.py`, `tests/modules/adaptive/test_strategy_update.py`
 
 ## 1. 재현 (PO 지시 스니펫 그대로, `seed 1526/7/42` × `λ=1.0/0.95/0.90/0.82`)
@@ -219,7 +219,7 @@ P ← (P − K xᵀ P) / λ
 
 ## 9. 요청
 
-- `fix/co-20261215-002-rls-stability` → `feat/r1.1-engine-intelligence` PR을 인수 검토해 달라(임의 머지하지 않았다). PR URL은 푸시 후 회신한다.
+- `fix/co-20261215-002-rls-stability` → `feat/r1.1-engine-intelligence` PR을 인수 검토해 달라(임의 머지하지 않았다): **https://github.com/HyangDan2/ADOP0003/pull/2** (HEAD `9a476d6`, 커밋 2건).
 - §7-2(판정 집계 `TypeError`)는 RLS와 무관한 별건이므로, 교정 지시 여부를 판단해 달라.
 
 ## Evidence
