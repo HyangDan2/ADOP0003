@@ -55,6 +55,8 @@ from ..core.contracts.dto import (
 from ..core.contracts.entities import (
     AttentionRow,
     BomLine,
+    BomLineCost,
+    BomLineDelta,
     CompositionSlice,
     CostComposition,
     CostSnapshot,
@@ -93,9 +95,11 @@ from ..core.contracts.version import (
     SCHEMA_VERSION,
 )
 from .costing import compute_material_cost, material_cost_from_lines
+from .policy import STALE_PRICE_DAYS, price_age_days, price_is_stale
 from .pricing import (
     TrainedPricer,
     latest_active_observation,
+    latest_revision,
     make_quote,
     spec_fingerprint,
     train_pricer,
@@ -103,7 +107,6 @@ from .pricing import (
     validate_spec,
 )
 
-STALE_PRICE_DAYS = 270
 TREND_DAYS = 30
 TOP_PRICE_CHANGES = 5
 TOP_ATTENTION = 8
@@ -166,7 +169,7 @@ class CostIntelligenceEngine:
         self._pricers: dict[str, TrainedPricer | None] = {}
         self._cost_cache: dict[str, MaterialCost] = {}
         for part_id in self.parts:
-            self._pricers[part_id] = train_pricer(self.parts[part_id], self._observations_of(part_id))
+            self._pricers[part_id] = self._fit(part_id)
         for product_id in self.products:
             self._cost_cache[product_id] = self._compute_cost(product_id)
 
@@ -219,6 +222,28 @@ class CostIntelligenceEngine:
     def _observations_of(self, part_id: str) -> list[PriceObservation]:
         return [obs for obs in self.observations if obs.part_id == part_id]
 
+    def _price_in_force(self, part_id: str) -> PriceObservation | None:
+        """The newest price that is actually in force today (policy 3).
+
+        A row dated in the future, or one a later revision replaced, is not the
+        part's current price even though its 적용일 sorts highest.
+        """
+
+        today = utcnow().date()
+        by_spec: dict[str, list[PriceObservation]] = {}
+        for obs in self._observations_of(part_id):
+            if obs.state is ObservationState.ACTIVE:
+                by_spec.setdefault(spec_fingerprint(obs.spec_values), []).append(obs)
+        in_force = [
+            chosen
+            for chosen in (
+                latest_active_observation(rows, fingerprint, today)
+                for fingerprint, rows in by_spec.items()
+            )
+            if chosen is not None
+        ]
+        return max(in_force, key=lambda obs: (obs.effective_from, obs.recorded_at), default=None)
+
     def find_part(self, ref: str) -> Part:
         if ref in self.parts:
             return self.parts[ref]
@@ -238,30 +263,49 @@ class CostIntelligenceEngine:
     def active_products(self) -> list[ProductModel]:
         return [product for product in self.products.values() if product.status is ProductStatus.ACTIVE]
 
+    def _fit(self, part_id: str, *, as_of: date | None = None) -> TrainedPricer | None:
+        """Train one part's price relation from that part's own evidence (policy 5).
+
+        The training date is the calculation date, so a price whose 적용일 has not
+        arrived yet cannot shape today's estimate (policy 3).
+        """
+
+        return train_pricer(
+            self.parts[part_id],
+            self._observations_of(part_id),
+            as_of=as_of or utcnow().date(),
+        )
+
     def _pricer(self, part_id: str) -> TrainedPricer | None:
         if part_id not in self._pricers:
-            self._pricers[part_id] = train_pricer(
-                self.parts[part_id], self._observations_of(part_id)
-            )
+            self._pricers[part_id] = self._fit(part_id)
         return self._pricers[part_id]
 
     def _retrain(self, part_ids: Iterable[str]) -> None:
         for part_id in set(part_ids):
             if part_id in self.parts:
-                self._pricers[part_id] = train_pricer(
-                    self.parts[part_id], self._observations_of(part_id)
-                )
+                self._pricers[part_id] = self._fit(part_id)
 
     def _compute_cost(self, product_id: str, *, as_of: date | None = None) -> MaterialCost:
         product = self.products[product_id]
+        if as_of is None:
+            pricers = {part_id: self._pricer(part_id) for part_id in self.parts}
+        else:
+            # reproduce a calculation of that day: the relations as of that date
+            pricers = {part_id: self._fit(part_id, as_of=as_of) for part_id in self.parts}
         return compute_material_cost(
             product,
             self.bom.get(product_id, []),
             self.parts,
             {part_id: self._observations_of(part_id) for part_id in self.parts},
-            {part_id: self._pricer(part_id) for part_id in self.parts},
+            pricers,
             as_of=as_of,
         )
+
+    def cost_as_of(self, product_id: str, as_of: date) -> MaterialCost:
+        """Material cost as it stands on ``as_of`` (policy 3 reproduction)."""
+
+        return self._compute_cost(product_id, as_of=as_of)
 
     def cost(self, product_id: str) -> MaterialCost:
         if product_id not in self._cost_cache:
@@ -303,9 +347,7 @@ class CostIntelligenceEngine:
                 for obs in self._observations_of(part.part_id)
                 if obs.state is ObservationState.ACTIVE
             ]
-            latest = max(
-                observations, key=lambda obs: (obs.effective_from, obs.recorded_at), default=None
-            )
+            latest = self._price_in_force(part.part_id)
             pricer = self._pricer(part.part_id)
             items.append(
                 PartListItem(
@@ -366,7 +408,7 @@ class CostIntelligenceEngine:
         part = self.find_part(ref)
         observations = self._observations_of(part.part_id)
         active = [obs for obs in observations if obs.state is ObservationState.ACTIVE]
-        latest = max(active, key=lambda obs: (obs.effective_from, obs.recorded_at), default=None)
+        latest = self._price_in_force(part.part_id)
         quote = None
         if latest is not None:
             quote = make_quote(
@@ -404,6 +446,7 @@ class CostIntelligenceEngine:
         ):
             latest_by_fp[spec_fingerprint(obs.spec_values)] = obs
         rows = sorted(latest_by_fp.values(), key=lambda obs: obs.effective_from, reverse=True)
+        today = utcnow().date()
         return SpecPriceTable(
             part_id=part.part_id,
             currency=part.default_currency,
@@ -421,6 +464,9 @@ class CostIntelligenceEngine:
                     revision_no=obs.revision_no,
                     source=obs.source.value,
                     state=obs.state,
+                    in_effect=obs.effective_from <= today,
+                    age_days=price_age_days(obs.effective_from, today),
+                    stale=price_is_stale(price_age_days(obs.effective_from, today)),
                 )
                 for obs in rows
             ),
@@ -513,7 +559,7 @@ class CostIntelligenceEngine:
                 f"단위 {price_unit}는 이 부품의 기준 단위 {part.default_price_unit}와 다릅니다(환산 규칙 없음)."
             )
         fingerprint = spec_fingerprint(spec)
-        previous = latest_active_observation(self._observations_of(part.part_id), fingerprint, None)
+        previous = latest_revision(self._observations_of(part.part_id), fingerprint)
         try:
             source_enum = PriceSource(source)
         except ValueError:
@@ -897,19 +943,32 @@ class CostIntelligenceEngine:
         event = next((item for item in self.updates if item.update_id == update_id), None)
         if event is None:
             raise NotFoundError(f"update not found: {update_id}")
+        before = tuple(
+            self.snapshots[snapshot_id]
+            for snapshot_id in event.before_snapshot_ids
+            if snapshot_id in self.snapshots
+        )
+        after = tuple(
+            self.snapshots[snapshot_id]
+            for snapshot_id in event.after_snapshot_ids
+            if snapshot_id in self.snapshots
+        )
         return UpdateDetailResponse(
             event=event,
-            before=tuple(
-                self.snapshots[snapshot_id]
-                for snapshot_id in event.before_snapshot_ids
-                if snapshot_id in self.snapshots
-            ),
-            after=tuple(
-                self.snapshots[snapshot_id]
-                for snapshot_id in event.after_snapshot_ids
-                if snapshot_id in self.snapshots
-            ),
+            before=before,
+            after=after,
             restorable=event.status is UpdateStatus.SUCCEEDED and update_id in self.undo,
+            line_changes=tuple(
+                delta
+                for snapshot in after
+                for delta in _line_deltas(
+                    next(
+                        (item for item in before if item.product_model_id == snapshot.product_model_id),
+                        snapshot,
+                    ),
+                    snapshot,
+                )
+            ),
         )
 
     def restore(self, update_id: str, reason: str = "") -> RestoreResponse:
@@ -1046,13 +1105,21 @@ class CostIntelligenceEngine:
         if line.price_mode == "fixed":
             if line.fixed_unit_price is None or line.fixed_currency is None:
                 raise ValueError(f"{part.name}: 고정 단가에는 금액과 통화가 필요합니다.")
+            if line.fixed_source is not None:
+                text = line.fixed_source.strip()
+                if not text:
+                    raise ValueError(f"{part.name}: 고정 단가 출처를 비워 둘 수 없습니다.")
+                if len(text) > 60:
+                    raise ValueError(f"{part.name}: 고정 단가 출처는 60자 이내로 입력하세요.")
             if line.quantity_unit != part.default_price_unit:
                 raise ValueError(
                     f"{part.name}: 수량 단위 {line.quantity_unit}가 부품 단가 단위 "
-                    f"{part.default_price_unit}와 다릅니다."
+                    f"{part.default_price_unit}와 다릅니다(환산하지 않습니다)."
                 )
         elif line.fixed_unit_price is not None:
             raise ValueError(f"{part.name}: 자동 단가 라인에는 고정 단가를 넣을 수 없습니다.")
+        elif line.fixed_source is not None:
+            raise ValueError(f"{part.name}: 자동 단가 라인에는 고정 단가 출처를 넣을 수 없습니다.")
 
     def _lines_from_inputs(self, product_id: str, inputs: Iterable[BomLineInput]) -> list[BomLine]:
         lines: list[BomLine] = []
@@ -1068,6 +1135,7 @@ class CostIntelligenceEngine:
                     price_mode=PriceMode.FIXED if line.price_mode == "fixed" else PriceMode.AUTO,
                     fixed_unit_price=line.fixed_unit_price,
                     fixed_currency=line.fixed_currency,
+                    fixed_source=line.fixed_source,
                     note=line.note,
                     sort_order=order,
                 )
@@ -1373,6 +1441,66 @@ def _snapshot(cost: MaterialCost, *, kind: UpdateKind, prefix: str) -> CostSnaps
         currency=cost.currency,
         lines=cost.lines,
     )
+
+
+def _line_deltas(before: CostSnapshot, after: CostSnapshot) -> list[BomLineDelta]:
+    """Which BOM lines of one model moved between two snapshots (재계산 증빙)."""
+
+    previous = {line.bom_line_id: line for line in before.lines}
+    deltas: list[BomLineDelta] = []
+    for line in after.lines:
+        old = previous.get(line.bom_line_id)
+        if old is None:
+            continue
+        if not _line_changed(old, line):
+            continue
+        deltas.append(
+            BomLineDelta(
+                product_model_id=after.product_model_id,
+                bom_line_id=line.bom_line_id,
+                part_id=line.part_id,
+                part_name=line.part_name,
+                before_basis=old.price_basis,
+                after_basis=line.price_basis,
+                before_unit_price=old.unit_price,
+                after_unit_price=line.unit_price,
+                delta_unit_price=(
+                    round(line.unit_price - old.unit_price, 4)
+                    if line.unit_price is not None and old.unit_price is not None
+                    else None
+                ),
+                before_line_cost=old.line_cost,
+                after_line_cost=line.line_cost,
+                delta_line_cost=(
+                    round(line.line_cost - old.line_cost, 2)
+                    if line.line_cost is not None and old.line_cost is not None
+                    else None
+                ),
+                after_observation_id=line.source_observation_id,
+                after_model_id=line.model_id,
+            )
+        )
+    return deltas
+
+
+def _line_changed(before: BomLineCost, after: BomLineCost) -> bool:
+    if before.price_basis is not after.price_basis:
+        return True
+    if before.issues != after.issues:
+        return True
+    if (before.unit_price is None) != (after.unit_price is None):
+        return True
+    if before.unit_price is not None and after.unit_price is not None:
+        if abs(before.unit_price - after.unit_price) > 1e-6:
+            return True
+    if (before.line_cost is None) != (after.line_cost is None):
+        return True
+    if before.line_cost is not None and after.line_cost is not None:
+        if abs(before.line_cost - after.line_cost) > 0.005:
+            return True
+    if before.source_observation_id != after.source_observation_id:
+        return True
+    return before.model_id != after.model_id
 
 
 def _cost_changed(before: MaterialCost, after: MaterialCost) -> bool:

@@ -2,8 +2,7 @@
 
 The R2 product keeps its data in SQLite files under ``R2_DATA_DIR`` (default
 ``<repo>/var/r2``) because a restart must keep what the user did. Tests must not
-write there — they get a throw-away data directory and, in ``test_api.py``, a fresh
-demo database per test.
+write there — they get a throw-away data directory and a fresh database per test.
 """
 
 from __future__ import annotations
@@ -11,6 +10,10 @@ from __future__ import annotations
 import os
 
 import pytest
+from fastapi.testclient import TestClient
+
+from r2.backend.api.app import create_app
+from tests.r2.r2_helpers import Synthetic
 
 
 @pytest.fixture(autouse=True)
@@ -34,3 +37,18 @@ def data_dir(tmp_path) -> str:
     path.mkdir(parents=True, exist_ok=True)
     os.environ["R2_DATA_DIR"] = str(path)
     return str(path)
+
+
+@pytest.fixture()
+def synthetic() -> Synthetic:
+    return Synthetic()
+
+
+@pytest.fixture()
+def client() -> TestClient:
+    return TestClient(create_app())
+
+
+@pytest.fixture()
+def engine(client: TestClient):
+    return client.app.state.engine

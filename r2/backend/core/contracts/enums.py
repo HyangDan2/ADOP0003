@@ -63,6 +63,20 @@ class PriceBasis(StrEnum):
     NEEDS_REVIEW = "needs_review"
 
 
+class PriceKind(StrEnum):
+    """확정가 / 추정가 / 고정 단가 / 없음 — what a number *is*, not how it was found.
+
+    ``basis`` says which rule produced a price; ``kind`` says whether the user may
+    read it as a measured fact, an estimate, or a contract figure typed into this
+    BOM line (WO-R2-B01-0002 §2 "실제 가격과 추정 가격을 명확하게 구분한다").
+    """
+
+    CONFIRMED = "confirmed"
+    ESTIMATED = "estimated"
+    FIXED = "fixed"
+    NONE = "none"
+
+
 class PricingAlgorithm(StrEnum):
     """Internal only. Never exposed as a user choice (WO-R2-B01-0003 §4)."""
 
@@ -112,6 +126,8 @@ class IssueCode(StrEnum):
     CURRENCY_MISMATCH = "currency_mismatch"
     INVALID_QUANTITY = "invalid_quantity"
     MODEL_UNAVAILABLE = "model_unavailable"
+    FIXED_SOURCE_REQUIRED = "fixed_source_required"
+    SIMILAR_NEEDS_APPROVAL = "similar_needs_approval"
 
 
 class UpdateKind(StrEnum):

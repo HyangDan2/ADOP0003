@@ -24,6 +24,7 @@ import numpy as np
 from ..core.contracts.entities import (
     ModelMetrics,
     Part,
+    PriceEvidence,
     PriceObservation,
     PriceQuote,
     PricingModel,
@@ -34,13 +35,20 @@ from ..core.contracts.enums import (
     IssueCode,
     ObservationState,
     PriceBasis,
+    PriceKind,
     PricingAlgorithm,
     PricingModelStatus,
     SpecValueType,
 )
+from .policy import (
+    SIMILAR_MAX_RELATIVE_DISTANCE,
+    price_age_days,
+    price_is_stale,
+    similar_distance_allowed,
+    similar_substitute_allowed,
+)
 
 MIN_OBSERVATIONS_FOR_MODEL = 6
-SIMILAR_MAX_RELATIVE_DISTANCE = 0.25
 RIDGE_ALPHA = 1e-6
 
 
@@ -246,16 +254,59 @@ class PriceQuoteBuilder:
     confidence: float | None = None
 
 
-def train_pricer(part: Part, observations: list[PriceObservation], *, as_of: date | None = None) -> TrainedPricer | None:
+def _part_observations(part: Part, observations: list[PriceObservation]) -> list[PriceObservation]:
+    """Guard for policy 5: one part's price evidence never sees another part's rows.
+
+    Every caller already filters by part id, so a violation means a bug that would
+    silently share prices between part ids. Refuse it loudly instead of pricing
+    one part with another part's history.
+    """
+
+    foreign = sorted({obs.part_id for obs in observations if obs.part_id != part.part_id})
+    if foreign:
+        raise ValueError(
+            f"가격 실적은 부품별로 격리됩니다: {part.part_id} 계산에 다른 부품 {', '.join(foreign[:3])} "
+            "실적이 섞였습니다."
+        )
+    return observations
+
+
+def _training_rows(
+    part: Part, observations: list[PriceObservation], as_of: date
+) -> list[PriceObservation]:
+    """The rows a part's price relation may learn from (policies 2, 3, 4, 5).
+
+    * only confirmed observations of this part (a BOM fixed price never gets here);
+    * only rows already in force on ``as_of`` — a future 적용일 is not evidence yet;
+    * one row per (specification, 적용일): when the value of a dated fact was
+      corrected, the correction replaces the value it supersedes.
+    """
+
+    newest: dict[tuple[str, date], PriceObservation] = {}
+    for obs in observations:
+        if obs.state is not ObservationState.ACTIVE:
+            continue
+        if obs.effective_from > as_of:
+            continue
+        if obs.currency != part.default_currency or obs.price_unit != part.default_price_unit:
+            continue
+        key = (spec_fingerprint(obs.spec_values), obs.effective_from)
+        current = newest.get(key)
+        if current is None or (obs.recorded_at, obs.revision_no) > (
+            current.recorded_at,
+            current.revision_no,
+        ):
+            newest[key] = obs
+    return sorted(newest.values(), key=lambda obs: (obs.effective_from, obs.recorded_at))
+
+
+def train_pricer(
+    part: Part, observations: list[PriceObservation], *, as_of: date | None = None
+) -> TrainedPricer | None:
     """Fit one part's price relation. Returns ``None`` when data cannot support it."""
-    usable = [
-        obs
-        for obs in observations
-        if obs.state is ObservationState.ACTIVE
-        and (as_of is None or obs.effective_from <= as_of)
-        and obs.currency == part.default_currency
-        and obs.price_unit == part.default_price_unit
-    ]
+    as_of = as_of or utcnow().date()
+    observations = _part_observations(part, observations)
+    usable = _training_rows(part, observations, as_of)
     if len(usable) < MIN_OBSERVATIONS_FOR_MODEL:
         return None
     layout = build_layout(part, usable)
@@ -324,17 +375,71 @@ def train_pricer(part: Part, observations: list[PriceObservation], *, as_of: dat
 # ---------------------------------------------------------------------------
 
 
-def latest_active_observation(observations: list[PriceObservation], fingerprint: str, as_of: date | None) -> PriceObservation | None:
+def latest_active_observation(
+    observations: list[PriceObservation],
+    fingerprint: str,
+    as_of: date | None,
+) -> PriceObservation | None:
+    """The confirmed price in force for one specification on ``as_of`` (policy 3).
+
+    Selection is by 적용일: the latest value whose ``effective_from`` has already
+    arrived. Two refinements make "latest" mean what the business means:
+
+    * a row that was superseded is out of force as soon as its successor is in
+      force — so a *backdated correction* wins over the older value it corrected,
+      even though its 적용일 is earlier;
+    * a successor whose 적용일 is still in the future does not remove the current
+      value — the old price stays in force until the new one starts.
+
+    Nothing expires: there is no ``effective_to`` and an old price keeps being
+    used (it is only marked as old).
+    """
+
+    as_of = as_of or utcnow().date()
+    by_id = {obs.observation_id: obs for obs in observations}
     candidates = [
         obs
         for obs in observations
         if obs.state is ObservationState.ACTIVE
         and spec_fingerprint(obs.spec_values) == fingerprint
-        and (as_of is None or obs.effective_from <= as_of)
+        and obs.effective_from <= as_of
     ]
     if not candidates:
         return None
+
+    def successor_in_force(obs: PriceObservation) -> bool:
+        if obs.superseded_by is None:
+            return False
+        successor = by_id.get(obs.superseded_by)
+        if successor is None or successor.state is not ObservationState.ACTIVE:
+            return False
+        return successor.effective_from <= as_of
+
+    in_force = [obs for obs in candidates if not successor_in_force(obs)]
+    candidates = in_force or candidates
     candidates.sort(key=lambda obs: (obs.effective_from, obs.recorded_at, obs.revision_no))
+    return candidates[-1]
+
+
+def latest_revision(
+    observations: list[PriceObservation], fingerprint: str
+) -> PriceObservation | None:
+    """The newest revision of one specification, whatever its 적용일 (B-03).
+
+    A revision chain is per (part, specification): the next correction points at
+    the newest revision, not at the value that happens to be in force today. This
+    keeps ``revision_no`` monotonic even when a price is dated in the future.
+    """
+
+    candidates = [
+        obs
+        for obs in observations
+        if obs.state is ObservationState.ACTIVE
+        and spec_fingerprint(obs.spec_values) == fingerprint
+    ]
+    if not candidates:
+        return None
+    candidates.sort(key=lambda obs: (obs.revision_no, obs.effective_from, obs.recorded_at))
     return candidates[-1]
 
 
@@ -344,11 +449,13 @@ def nearest_similar(
     spec: dict[str, float | str],
     as_of: date | None,
 ) -> tuple[PriceObservation | None, float | None]:
-    """Nearest active observation with identical text/category values.
+    """Nearest in-force observation with identical text/category values.
 
-    Only a *close* neighbour (relative numeric distance <= 0.25) is accepted as a
-    simple substitute; otherwise the answer stays ``NEEDS_REVIEW``.
+    Distance is the largest relative numeric difference over the numeric specs
+    (0 = same numbers). The caller decides whether such a neighbour may be used:
+    the 0.25 tolerance is a sample-world reference, not a field standard.
     """
+    as_of = as_of or utcnow().date()
     numeric_keys = [
         definition.key
         for definition in part.spec_definitions
@@ -363,13 +470,14 @@ def nearest_similar(
     for obs in observations:
         if obs.state is not ObservationState.ACTIVE:
             continue
-        if as_of is not None and obs.effective_from > as_of:
+        if obs.effective_from > as_of:
+            continue
+        if obs.currency != part.default_currency or obs.price_unit != part.default_price_unit:
             continue
         other = canonical_spec(obs.spec_values)
         if any(spec.get(key) != other.get(key) for key in discrete_keys):
             continue
         distance = 0.0
-        comparable = True
         for key in numeric_keys:
             left, right = spec.get(key), other.get(key)
             if not isinstance(left, float) or not isinstance(right, float):
@@ -378,8 +486,6 @@ def nearest_similar(
             if scale <= 1e-9:
                 continue
             distance = max(distance, abs(left - right) / scale)
-        if not comparable:
-            continue
         if best is None or distance < best[0]:
             best = (distance, obs)
     if best is None:
@@ -392,6 +498,40 @@ def nearest_similar(
 # ---------------------------------------------------------------------------
 
 
+def _blocked_quote(
+    part: Part,
+    spec: dict[str, float | str],
+    *,
+    as_of: date,
+    currency: str,
+    price_unit: str,
+    issues: list[IssueCode],
+    notes: list[str],
+    sample_count: int = 0,
+) -> PriceQuote:
+    """A price the engine refuses to produce, with its reason attached."""
+
+    issues = list(dict.fromkeys(issues))
+    note = notes[0] if notes else "가격을 만들 수 있는 근거가 없습니다."
+    return PriceQuote(
+        part_id=part.part_id,
+        spec_values=spec,
+        basis=PriceBasis.NEEDS_REVIEW,
+        currency=currency,
+        price_unit=price_unit,
+        sample_count=sample_count,
+        issues=tuple(issues),
+        notes=tuple(notes) or (note,),
+        evidence=PriceEvidence(
+            basis=PriceBasis.NEEDS_REVIEW,
+            kind=PriceKind.NONE,
+            as_of=as_of,
+            note=note,
+        ),
+        computed_at=utcnow(),
+    )
+
+
 def make_quote(
     part: Part,
     observations: list[PriceObservation],
@@ -402,28 +542,51 @@ def make_quote(
     currency: str | None = None,
     price_unit: str | None = None,
 ) -> PriceQuote:
+    """Answer one part+specification price query with its basis and evidence.
+
+    Priority (WO-R2-B01-0002 §2): confirmed observation in force → learned model →
+    verified simple substitute → 확인 필요. Every answer carries a
+    :class:`PriceEvidence`; a refusal carries the reason it was refused.
+    """
     spec = validate_spec(part, spec_values)
+    observations = _part_observations(part, observations)
+    as_of = as_of or utcnow().date()
     currency = currency or part.default_currency
     price_unit = price_unit or part.default_price_unit
-    issues: list[IssueCode] = []
-    notes: list[str] = []
 
+    # policies 1 and 2 — no currency and no unit conversion, ever
     if currency != part.default_currency or price_unit != part.default_price_unit:
-        issues.append(IssueCode.CURRENCY_MISMATCH if currency != part.default_currency else IssueCode.UNIT_MISMATCH)
-        return PriceQuote(
-            part_id=part.part_id,
-            spec_values=spec,
-            basis=PriceBasis.NEEDS_REVIEW,
+        mismatched = (
+            IssueCode.CURRENCY_MISMATCH
+            if currency != part.default_currency
+            else IssueCode.UNIT_MISMATCH
+        )
+        reason = (
+            f"통화 불일치: 이 부품의 기준 통화는 {part.default_currency}, 요청은 {currency}. "
+            "환산 규칙이 없어 더하지 않고 계산을 막았습니다."
+            if mismatched is IssueCode.CURRENCY_MISMATCH
+            else f"단위 불일치: 이 부품의 기준 단가 단위는 {part.default_price_unit}, 요청은 {price_unit}. "
+            "환산 규칙이 없어 계산을 막았습니다."
+        )
+        return _blocked_quote(
+            part,
+            spec,
+            as_of=as_of,
             currency=currency,
             price_unit=price_unit,
-            issues=tuple(issues),
-            notes=("표준 통화·단위와 다릅니다. 환산 규칙이 없어 계산하지 않습니다.",),
-            computed_at=utcnow(),
+            issues=[mismatched],
+            notes=[reason],
         )
 
     fingerprint = spec_fingerprint(spec)
     exact = latest_active_observation(observations, fingerprint, as_of)
     if exact is not None:
+        age = price_age_days(exact.effective_from, as_of)
+        stale = price_is_stale(age)
+        note = (
+            f"적용일 {exact.effective_from.isoformat()} · {exact.source.value} 출처 확정가"
+            + (f" · {age}일 경과(오래된 가격, 만료 없음)" if stale else "")
+        )
         return PriceQuote(
             part_id=part.part_id,
             spec_values=spec,
@@ -439,14 +602,35 @@ def make_quote(
                 and spec_fingerprint(obs.spec_values) == fingerprint
             ),
             confidence=1.0,
+            notes=(note,),
+            evidence=PriceEvidence(
+                basis=PriceBasis.CONFIRMED,
+                kind=PriceKind.CONFIRMED,
+                as_of=as_of,
+                observation_id=exact.observation_id,
+                effective_from=exact.effective_from,
+                source=exact.source,
+                source_ref=exact.source_ref,
+                revision_no=exact.revision_no,
+                age_days=age,
+                stale=stale,
+                note=note,
+            ),
             computed_at=utcnow(),
         )
+
+    issues: list[IssueCode] = []
+    notes: list[str] = []
 
     if pricer is None:
         pricer = train_pricer(part, observations, as_of=as_of)
     if pricer is not None:
         builder = pricer.quote(spec, issues)
         if builder.unit_price is not None:
+            note = (
+                "같은 사양의 확정 가격이 없어 이 부품의 학습된 가격 관계로 추정했습니다 "
+                f"(학습 표본 {pricer.model.metrics.n_observations}건)."
+            )
             return PriceQuote(
                 part_id=part.part_id,
                 spec_values=spec,
@@ -457,39 +641,69 @@ def make_quote(
                 model_id=builder.model_id,
                 sample_count=pricer.model.metrics.n_observations,
                 confidence=builder.confidence,
-                notes=("같은 사양의 확정 가격이 없어 이 부품의 학습된 가격 관계로 추정했습니다.",),
+                notes=(note,),
+                evidence=PriceEvidence(
+                    basis=PriceBasis.ESTIMATED_MODEL,
+                    kind=PriceKind.ESTIMATED,
+                    as_of=as_of,
+                    model_id=builder.model_id,
+                    model_trained_at=pricer.model.trained_at,
+                    training_observations=pricer.model.metrics.n_observations,
+                    note=note,
+                ),
                 computed_at=utcnow(),
             )
 
+    # policy 6 — the 0.25 neighbour tolerance is a sample-world reference only
     similar, distance = nearest_similar(part, observations, spec, as_of)
-    if similar is not None and distance is not None and distance <= SIMILAR_MAX_RELATIVE_DISTANCE:
-        return PriceQuote(
-            part_id=part.part_id,
-            spec_values=spec,
-            basis=PriceBasis.ESTIMATED_SIMILAR,
-            unit_price=similar.unit_price,
-            currency=similar.currency,
-            price_unit=similar.price_unit,
-            sample_count=1,
-            confidence=round(max(0.1, 0.6 * (1.0 - distance / SIMILAR_MAX_RELATIVE_DISTANCE)), 4),
-            notes=(
+    if similar is not None and similar_distance_allowed(distance):
+        if not similar_substitute_allowed(part):
+            issues.append(IssueCode.SIMILAR_NEEDS_APPROVAL)
+            notes.append(
+                f"가장 가까운 확정 사양과 상대 차이 {distance:.0%}이지만, 유사 사양 대체는 검증된 업무 "
+                "허용 오차가 없어 적용하지 않았습니다(0.25는 합성 시험용 참고값입니다)."
+            )
+        else:
+            note = (
                 "학습 모델을 만들 수 없어 가장 가까운 확정 사양 가격을 참고했습니다 "
-                f"(상대 차이 {distance:.0%}).",
-            ),
-            computed_at=utcnow(),
-        )
+                f"(상대 차이 {distance:.0%}, 합성 시험용 참고 임계 {SIMILAR_MAX_RELATIVE_DISTANCE})."
+            )
+            return PriceQuote(
+                part_id=part.part_id,
+                spec_values=spec,
+                basis=PriceBasis.ESTIMATED_SIMILAR,
+                unit_price=similar.unit_price,
+                currency=similar.currency,
+                price_unit=similar.price_unit,
+                sample_count=1,
+                confidence=round(max(0.1, 0.6 * (1.0 - distance / SIMILAR_MAX_RELATIVE_DISTANCE)), 4),
+                notes=(note,),
+                evidence=PriceEvidence(
+                    basis=PriceBasis.ESTIMATED_SIMILAR,
+                    kind=PriceKind.ESTIMATED,
+                    as_of=as_of,
+                    effective_from=similar.effective_from,
+                    similar_distance=round(distance, 6),
+                    note=note,
+                ),
+                computed_at=utcnow(),
+            )
 
     if not issues:
-        issues.append(IssueCode.INSUFFICIENT_DATA if len(observations) < MIN_OBSERVATIONS_FOR_MODEL else IssueCode.OUT_OF_DOMAIN)
+        active_count = sum(1 for obs in observations if obs.state is ObservationState.ACTIVE)
+        issues.append(
+            IssueCode.INSUFFICIENT_DATA
+            if active_count < MIN_OBSERVATIONS_FOR_MODEL
+            else IssueCode.OUT_OF_DOMAIN
+        )
     notes.append("확정 가격도, 신뢰할 수 있는 추정 근거도 없어 가격을 만들지 않았습니다.")
-    return PriceQuote(
-        part_id=part.part_id,
-        spec_values=spec,
-        basis=PriceBasis.NEEDS_REVIEW,
+    return _blocked_quote(
+        part,
+        spec,
+        as_of=as_of,
         currency=currency,
         price_unit=price_unit,
+        issues=issues,
+        notes=notes,
         sample_count=sum(1 for obs in observations if obs.state is ObservationState.ACTIVE),
-        issues=tuple(dict.fromkeys(issues)),
-        notes=tuple(notes),
-        computed_at=utcnow(),
     )

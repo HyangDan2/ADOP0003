@@ -12,6 +12,7 @@ from .enums import (  # noqa: F401
     ObservationState,
     PartStatus,
     PriceBasis,
+    PriceKind,
     PriceMode,
     PriceSource,
     PricingAlgorithm,
