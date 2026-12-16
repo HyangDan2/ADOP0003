@@ -1,6 +1,7 @@
 {
- "checked_at": "2026-12-15T11:58:35+00:00",
+ "checked_at": "2026-12-16T07:07:13+00:00",
  "product_version": "R2 B0.1",
+ "git_sha": "2948f62ceb6382e659205b081aeda00e734f2bc3",
  "base_url": "http://127.0.0.1:8123",
  "checks": [
   {
@@ -91,13 +92,7 @@
  ],
  "passed": 17,
  "total": 17,
- "screenshots": [
-  "r2/docs/screenshots/gate-a-dashboard.png",
-  "r2/docs/screenshots/gate-a-dashboard-after-refresh.png",
-  "r2/docs/screenshots/gate-a-parts.png",
-  "r2/docs/screenshots/gate-a-products.png",
-  "r2/docs/screenshots/gate-a-updates.png"
- ],
+ "screenshots": [],
  "console_errors": [],
  "failed_requests": []
 }
