@@ -1,0 +1,898 @@
+{
+  "candidate": "36d9bf2541fe787e0d2aa6cc4c1a1abe54a84f01",
+  "python": "3.12.13",
+  "run_at": "2026-12-16T06:40:51+00:00",
+  "summary": {
+    "AC-01": [
+      "PASS",
+      "PASS"
+    ],
+    "AC-12": [
+      "PASS"
+    ],
+    "AC-02": [
+      "PASS",
+      "PASS",
+      "PASS"
+    ],
+    "AC-13": [
+      "PASS",
+      "PASS",
+      "PASS"
+    ],
+    "AC-08": [
+      "PASS"
+    ],
+    "AC-10": [
+      "PASS",
+      "PASS",
+      "PASS"
+    ],
+    "AC-11": [
+      "PASS"
+    ],
+    "AC-05": [
+      "PASS",
+      "PASS",
+      "PASS",
+      "FAIL"
+    ],
+    "AC-03": [
+      "PASS",
+      "PASS",
+      "INFO",
+      "PASS"
+    ]
+  },
+  "results": [
+    {
+      "ac": "AC-01",
+      "check": "fresh data dir -> dashboard served without setup",
+      "status": "PASS",
+      "detail": {
+        "seconds_to_first_dashboard": 1.02,
+        "product_cards": 8,
+        "kpis": {
+          "managed_parts": 100,
+          "product_models": 8,
+          "price_observations": 1221,
+          "new_price_observations_7d": 25,
+          "recent_cost_change_pct": null,
+          "incomplete_models": 2,
+          "attention_parts": 4
+        }
+      }
+    },
+    {
+      "ac": "AC-01",
+      "check": "same-origin UI shell and assets",
+      "status": "PASS",
+      "detail": {
+        "index_status": 200,
+        "assets": [
+          "/assets/index-B8CPrk-A.js",
+          "/assets/index-DRyWEpgt.css"
+        ],
+        "all_assets_200": true
+      }
+    },
+    {
+      "ac": "AC-12",
+      "check": "meta menus exactly four",
+      "status": "PASS",
+      "detail": {
+        "menus": [
+          "Dashboard",
+          "부품 DB",
+          "제품 모델",
+          "갱신 이력"
+        ],
+        "labels_in_ui_bundle": {
+          "Dashboard": true,
+          "부품 DB": true,
+          "제품 모델": true,
+          "갱신 이력": true
+        }
+      }
+    },
+    {
+      "ac": "AC-02",
+      "check": "list total = paged unique = DB active parts >= 100",
+      "status": "PASS",
+      "detail": {
+        "api_total": 100,
+        "paged_unique": 100,
+        "db_active": 100
+      }
+    },
+    {
+      "ac": "AC-02",
+      "check": "search by code and category filter match DB",
+      "status": "PASS",
+      "detail": {
+        "code": "FLM-0001",
+        "hits": [
+          "P-0004"
+        ],
+        "category": "광학필름",
+        "api": 13,
+        "db": 13
+      }
+    },
+    {
+      "ac": "AC-02",
+      "check": "register 101st part via API -> list and DB grow",
+      "status": "PASS",
+      "detail": {
+        "status": 201,
+        "api_total": 101,
+        "db": 101
+      }
+    },
+    {
+      "ac": "AC-13",
+      "check": "product totals: dashboard = detail = sum(qty x unit price), BOM lines = DB",
+      "status": "PASS",
+      "detail": {
+        "products": 8,
+        "mismatch": []
+      }
+    },
+    {
+      "ac": "AC-13",
+      "check": "KPI cards = DB counts",
+      "status": "PASS",
+      "detail": {
+        "api": {
+          "managed_parts": 101,
+          "product_models": 8,
+          "price_observations": 1221,
+          "new_price_observations_7d": 25,
+          "recent_cost_change_pct": null,
+          "incomplete_models": 2,
+          "attention_parts": 4
+        },
+        "db": {
+          "managed_parts": 101,
+          "product_models": 8,
+          "price_observations": 1221,
+          "incomplete_models": 2
+        },
+        "db_new_7d": 25,
+        "db_stored_rows": 1224,
+        "db_void_rows": 3
+      }
+    },
+    {
+      "ac": "AC-13",
+      "check": "composition shares sum to 1 and slices sum to the model total",
+      "status": "PASS",
+      "detail": {
+        "model": "PM-002",
+        "share_sum": 1.0,
+        "slice_sum": 58539.84,
+        "total": 58539.84,
+        "denominator": "MATERIAL_COST_SUM"
+      }
+    },
+    {
+      "ac": "AC-08",
+      "check": "double one BOM line -> total = before + that line, dashboard follows",
+      "status": "PASS",
+      "detail": {
+        "product": "PM-002",
+        "line": "PM-002-L01",
+        "before": 58539.84,
+        "line_cost": 37057.2,
+        "expected": 95597.04,
+        "after_detail": 95597.04,
+        "after_dashboard": 95597.04,
+        "status": 200
+      }
+    },
+    {
+      "ac": "AC-10",
+      "check": "exported prices workbook re-imports (dry run) with 0 row errors",
+      "status": "PASS",
+      "detail": {
+        "sheets": {
+          "부품단가": 101
+        },
+        "dry_run": {
+          "batch_id": "BATCH-52AC476CAB",
+          "dry_run": true,
+          "rows_read": 100,
+          "applied": 0,
+          "revised": 0,
+          "skipped_duplicates": 100,
+          "rejected": 0,
+          "errors": [],
+          "affected": [],
+          "update": null
+        }
+      }
+    },
+    {
+      "ac": "AC-10",
+      "check": "edited workbook: bad rows reported by row number, good row applied",
+      "status": "PASS",
+      "detail": {
+        "header": [
+          "부품코드",
+          "부품명",
+          "분류",
+          "사양",
+          "efficacy_lm_w",
+          "power_w",
+          "size_mm",
+          "area_mm2",
+          "layer_count",
+          "thickness_mm",
+          "haze_pct",
+          "film_type",
+          "grade",
+          "glass_grade",
+          "print_color",
+          "conductivity_wmk",
+          "width_mm",
+          "material",
+          "pin_count",
+          "pitch_mm",
+          "finish",
+          "weight_g",
+          "단가",
+          "통화",
+          "단위",
+          "적용일",
+          "관측수"
+        ],
+        "columns_used": {
+          "price": 22,
+          "currency": 23,
+          "code": 0,
+          "date": 25
+        },
+        "dry_errors": [
+          {
+            "row": 3,
+            "column": "통화",
+            "code": "currency_mismatch",
+            "message": "LED C01: 통화 USD는 부품 기준 통화 KRW와 다릅니다(환산하지 않습니다)."
+          },
+          {
+            "row": 4,
+            "column": "부품코드",
+            "code": "unknown_part",
+            "message": "부품을 찾을 수 없습니다: ZZ-99999"
+          }
+        ],
+        "applied_summary": {
+          "batch_id": "BATCH-EEC811522C",
+          "dry_run": false,
+          "rows_read": 1,
+          "applied": 1,
+          "revised": 1,
+          "skipped_duplicates": 0,
+          "rejected": 0,
+          "errors": [
+            {
+              "row": 3,
+              "column": "통화",
+              "code": "currency_mismatch",
+              "message": "LED C01: 통화 USD는 부품 기준 통화 KRW와 다릅니다(환산하지 않습니다)."
+            },
+            {
+              "row": 4,
+              "column": "부품코드",
+              "code": "unknown_part",
+              "message": "부품을 찾을 수 없습니다: ZZ-99999"
+            }
+          ],
+          "affected": [],
+          "update": {
+            "update_id": "UPD-20261216-002",
+            "at": "2026-12-16T06:40:45.367402Z",
+            "kind": "price_import",
+            "status": "succeeded",
+            "message": "가격 1건 반영 (오류 0건, 중복 0건)",
+            "batch_id": "BATCH-EEC811522C",
+            "part_ids": [
+              "P-0001"
+            ],
+            "affected": [],
+            "before_snapshot_ids": [],
+            "after_snapshot_ids": [],
+            "restored_from": null,
+            "error": null
+          }
+        },
+        "active_obs_before": 1221,
+        "active_obs_after": 1222
+      }
+    },
+    {
+      "ac": "AC-10",
+      "check": "product cost workbook export opens",
+      "status": "PASS",
+      "detail": {
+        "product": "PM-002",
+        "sheets": [
+          "BOM"
+        ]
+      }
+    },
+    {
+      "ac": "AC-11",
+      "check": "no request field or query asks for statistical settings",
+      "status": "PASS",
+      "detail": {
+        "request_schemas_checked": [
+          "BomLineInput",
+          "BomReplaceRequest",
+          "BulkPriceRequest",
+          "ImportRequest",
+          "PartCreateRequest",
+          "PriceInputRow",
+          "ProductCreateRequest",
+          "RegisterPriceRequest",
+          "SpecDefinition",
+          "SpecQuery"
+        ],
+        "hits": {},
+        "register_price_required": [
+          "spec_values",
+          "unit_price",
+          "effective_from"
+        ]
+      }
+    },
+    {
+      "ac": "AC-05",
+      "check": "register a new price on a shared part -> its model retrains, only BOM users move",
+      "status": "PASS",
+      "detail": {
+        "part": "P-0002",
+        "spec": {
+          "area_mm2": 2450.0,
+          "layer_count": 8,
+          "thickness_mm": 1.45
+        },
+        "status": 201,
+        "model_n_before": 12,
+        "model_n_after": 13,
+        "trained_at_before": "2026-12-16T06:40:44.249560+00:00",
+        "trained_at_after": "2026-12-16T06:40:45.453909+00:00",
+        "bom_users": [
+          "PM-001",
+          "PM-005"
+        ],
+        "bom_line_unit_price_before": 1650.0,
+        "changed_models": [
+          "PM-001",
+          "PM-005"
+        ],
+        "deltas": {
+          "PM-001": [
+            53587.89,
+            53917.89
+          ],
+          "PM-005": [
+            32224.92,
+            32554.92
+          ]
+        }
+      }
+    },
+    {
+      "ac": "AC-05",
+      "check": "after process restart: totals and update history kept",
+      "status": "PASS",
+      "detail": {
+        "restart_seconds": 0.76,
+        "totals_equal": true,
+        "history": [
+          "UPD-20261216-003",
+          "UPD-20261216-002",
+          "UPD-20261216-001"
+        ]
+      }
+    },
+    {
+      "ac": "AC-05",
+      "check": "after process restart: stored weights reused (no retrain)",
+      "status": "PASS",
+      "detail": {
+        "trained_at_before_restart": "2026-12-16T06:40:45.453909+00:00",
+        "trained_at_after_restart": "2026-12-16T06:40:45.453909+00:00",
+        "coefficients_equal": true,
+        "fingerprint_equal": true,
+        "note": "part not touched by the AC-10 import; one new row (today)"
+      }
+    },
+    {
+      "ac": "AC-05",
+      "check": "future-dated price (적용일 +25d), then restart twice: stored weights reused",
+      "status": "FAIL",
+      "detail": {
+        "status": 201,
+        "trained_at_after_register": "2026-12-16T06:40:46.851783+00:00",
+        "after_restart_1": "2026-12-16T06:40:48.185048+00:00",
+        "after_restart_2": "2026-12-16T06:40:49.579786+00:00",
+        "fingerprint_same": true,
+        "coefficients_same": true,
+        "totals_unchanged_by_future_price": true,
+        "totals_same_across_restart": true
+      }
+    },
+    {
+      "ac": "AC-03",
+      "check": "ops mode starts empty, no demo file created",
+      "status": "PASS",
+      "detail": {
+        "dataset": {
+          "origin": "operational",
+          "parts": 0,
+          "price_observations": 0,
+          "product_models": 0,
+          "scenarios": 0,
+          "generated_at": null
+        },
+        "dirs": [
+          "ops"
+        ]
+      }
+    },
+    {
+      "ac": "AC-03",
+      "check": "20 unseen specs on user data (linear truth): in-range all estimated, MAPE <= 5%, out-of-range not priced",
+      "status": "PASS",
+      "detail": {
+        "n_unseen": 20,
+        "priced": 19,
+        "bases": {
+          "estimated_model": 19,
+          "needs_review": 1
+        },
+        "mape_pct": 0.0,
+        "max_ape_pct": 0.0,
+        "observed_spec_basis": "confirmed",
+        "observed_spec_price": 155.0,
+        "observed_truth": 155.0,
+        "points": [
+          {
+            "spec": [
+              15,
+              1.0
+            ],
+            "basis": "estimated_model",
+            "price": 72.5,
+            "truth": 72.5,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              25,
+              3.0
+            ],
+            "basis": "estimated_model",
+            "price": 147.5,
+            "truth": 147.5,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              35,
+              4.0
+            ],
+            "basis": "estimated_model",
+            "price": 192.5,
+            "truth": 192.5,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              45,
+              0.8
+            ],
+            "basis": "estimated_model",
+            "price": 111.5,
+            "truth": 111.5,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              55,
+              2.5
+            ],
+            "basis": "estimated_model",
+            "price": 177.5,
+            "truth": 177.5,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              65,
+              4.5
+            ],
+            "basis": "estimated_model",
+            "price": 252.5,
+            "truth": 252.5,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              75,
+              1.5
+            ],
+            "basis": "estimated_model",
+            "price": 177.5,
+            "truth": 177.5,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              85,
+              3.5
+            ],
+            "basis": "estimated_model",
+            "price": 252.5,
+            "truth": 252.5,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              20,
+              4.0
+            ],
+            "basis": "estimated_model",
+            "price": 170.0,
+            "truth": 170.0,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              40,
+              1.2
+            ],
+            "basis": "estimated_model",
+            "price": 116.0,
+            "truth": 116.0,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              60,
+              3.8
+            ],
+            "basis": "estimated_model",
+            "price": 224.0,
+            "truth": 224.0,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              80,
+              0.7
+            ],
+            "basis": "estimated_model",
+            "price": 161.0,
+            "truth": 161.0,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              12,
+              2.2
+            ],
+            "basis": "estimated_model",
+            "price": 104.0,
+            "truth": 104.0,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              33,
+              0.6
+            ],
+            "basis": "estimated_model",
+            "price": 87.5,
+            "truth": 87.5,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              47,
+              4.8
+            ],
+            "basis": "estimated_model",
+            "price": 234.5,
+            "truth": 234.5,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              58,
+              1.8
+            ],
+            "basis": "estimated_model",
+            "price": 161.0,
+            "truth": 161.0,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              66,
+              2.9
+            ],
+            "basis": "estimated_model",
+            "price": 206.0,
+            "truth": 206.0,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              77,
+              4.1
+            ],
+            "basis": "estimated_model",
+            "price": 258.5,
+            "truth": 258.5,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              88,
+              1.1
+            ],
+            "basis": "estimated_model",
+            "price": 185.0,
+            "truth": 185.0,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              95,
+              2.6
+            ],
+            "basis": "needs_review",
+            "price": null,
+            "truth": 240.5,
+            "in_trained_range": false
+          }
+        ]
+      }
+    },
+    {
+      "ac": "AC-03",
+      "check": "20 unseen specs (power-law truth, informational)",
+      "status": "INFO",
+      "detail": {
+        "n_unseen": 20,
+        "priced": 19,
+        "bases": {
+          "estimated_model": 19,
+          "needs_review": 1
+        },
+        "mape_pct": 9.03,
+        "max_ape_pct": 31.21,
+        "observed_spec_basis": "confirmed",
+        "observed_spec_price": 951.83,
+        "observed_truth": 951.83,
+        "points": [
+          {
+            "spec": [
+              15,
+              1.0
+            ],
+            "basis": "estimated_model",
+            "price": 228.973,
+            "truth": 332.84,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              25,
+              3.0
+            ],
+            "basis": "estimated_model",
+            "price": 623.5894,
+            "truth": 661.7,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              35,
+              4.0
+            ],
+            "basis": "estimated_model",
+            "price": 890.2047,
+            "truth": 912.93,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              45,
+              0.8
+            ],
+            "basis": "estimated_model",
+            "price": 619.2157,
+            "truth": 671.65,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              55,
+              2.5
+            ],
+            "basis": "estimated_model",
+            "price": 975.4318,
+            "truth": 1087.94,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              65,
+              4.5
+            ],
+            "basis": "estimated_model",
+            "price": 1370.0482,
+            "truth": 1458.72,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              75,
+              1.5
+            ],
+            "basis": "estimated_model",
+            "price": 1124.6594,
+            "truth": 1159.69,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              85,
+              3.5
+            ],
+            "basis": "estimated_model",
+            "price": 1519.2758,
+            "truth": 1632.24,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              20,
+              4.0
+            ],
+            "basis": "estimated_model",
+            "price": 682.2833,
+            "truth": 617.03,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              40,
+              1.2
+            ],
+            "basis": "estimated_model",
+            "price": 601.109,
+            "truth": 698.5,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              60,
+              3.8
+            ],
+            "basis": "estimated_model",
+            "price": 1211.1403,
+            "truth": 1311.02,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              80,
+              0.7
+            ],
+            "basis": "estimated_model",
+            "price": 1091.5658,
+            "truth": 965.3,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              12,
+              2.2
+            ],
+            "basis": "estimated_model",
+            "price": 340.9899,
+            "truth": 360.68,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              33,
+              0.6
+            ],
+            "basis": "estimated_model",
+            "price": 427.2783,
+            "truth": 495.88,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              47,
+              4.8
+            ],
+            "basis": "estimated_model",
+            "price": 1158.9428,
+            "truth": 1185.25,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              58,
+              1.8
+            ],
+            "basis": "estimated_model",
+            "price": 927.4154,
+            "truth": 1023.18,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              66,
+              2.9
+            ],
+            "basis": "estimated_model",
+            "price": 1179.108,
+            "truth": 1292.32,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              77,
+              4.1
+            ],
+            "basis": "estimated_model",
+            "price": 1485.185,
+            "truth": 1597.16,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              88,
+              1.1
+            ],
+            "basis": "estimated_model",
+            "price": 1253.6576,
+            "truth": 1181.75,
+            "in_trained_range": true
+          },
+          {
+            "spec": [
+              95,
+              2.6
+            ],
+            "basis": "needs_review",
+            "price": null,
+            "truth": 1613.87,
+            "in_trained_range": false
+          }
+        ]
+      }
+    },
+    {
+      "ac": "AC-03",
+      "check": "3 observations only -> no invented price (needs review)",
+      "status": "PASS",
+      "detail": {
+        "basis": "needs_review",
+        "unit_price": null,
+        "issues": [
+          "insufficient_data"
+        ]
+      }
+    }
+  ]
+}
