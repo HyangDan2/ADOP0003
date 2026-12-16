@@ -351,16 +351,19 @@ def test_import_endpoint_applies_valid_rows_and_reports_the_rest(client: TestCli
     # returned separately with their spreadsheet row numbers.
     assert preview["rows_read"] == 1
     assert preview["applied"] == 0
-    # The row errors are returned in full; `rejected` alone counts engine-level
-    # rejections, so the screen reads the error list for the row count.
+    # `rejected` counts every rejected row, including the rows the file reader
+    # refused before the engine saw them (N-02).
+    assert preview["rejected"] == 2
     assert len(preview["errors"]) == 2
     assert {error["row"] for error in preview["errors"]} == {3, 4}
     assert preview["update"] is None
 
     applied = client.post("/api/v2/prices/import", json={"format": "csv", "data_base64": payload}).json()
     assert applied["applied"] == 1
+    assert applied["rejected"] == 2
     assert len(applied["errors"]) == 2
     assert applied["update"]["kind"] == "price_import"
+    assert "오류 2건" in applied["update"]["message"]
 
     prices = client.get("/api/v2/parts/LED-0005/price-table").json()
     assert any(row["unit_price"] == 999.5 for row in prices["rows"])

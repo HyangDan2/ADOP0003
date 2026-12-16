@@ -47,12 +47,31 @@ def api_json(base: str, path: str) -> dict:
         return json.loads(response.read().decode("utf-8"))
 
 
+def _git_sha(explicit: str) -> str:
+    """The product commit this smoke run is executed against."""
+    if explicit:
+        return explicit
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return result.stdout.strip()
+    except Exception:  # noqa: BLE001 - reported as unknown rather than guessed
+        return "unknown"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8123)
     parser.add_argument("--evidence-dir", default="")
     parser.add_argument("--shots-dir", default="")
+    parser.add_argument("--git-sha", default="", help="product commit under test (default git HEAD)")
     args = parser.parse_args()
+    git_sha = _git_sha(args.git_sha)
 
     base = f"http://127.0.0.1:{args.port}"
     evidence_dir = Path(args.evidence_dir) if args.evidence_dir else ROOT / "r2" / "docs" / "evidence"
@@ -248,6 +267,7 @@ def main() -> int:
     result = {
         "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "product_version": "R2 B0.1",
+        "git_sha": git_sha,
         "base_url": base,
         "checks": checks,
         "passed": passed,

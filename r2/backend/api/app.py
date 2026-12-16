@@ -236,6 +236,7 @@ def create_app(
         result = engine.bulk_prices(
             BulkPriceRequest(rows=tuple(rows), dry_run=request.dry_run, source="import"),
             kind=UpdateKind.PRICE_IMPORT,
+            extra_rejected=len(errors),
         )
         if errors:
             result = result.model_copy(update={"errors": tuple(errors) + result.errors})

@@ -708,11 +708,16 @@ class CostIntelligenceEngine:
         return prepared, errors, duplicates
 
     def bulk_prices(
-        self, request: BulkPriceRequest, *, kind: UpdateKind = UpdateKind.PRICE_BULK
+        self,
+        request: BulkPriceRequest,
+        *,
+        kind: UpdateKind = UpdateKind.PRICE_BULK,
+        extra_rejected: int = 0,
     ) -> BulkPriceResponse:
         prepared, errors, duplicates = self._rows_to_observations(
             request.rows, source=request.source, origin=RecordOrigin.USER
         )
+        rejected = len(errors) + extra_rejected
         batch_id = f"BATCH-{uuid.uuid4().hex[:10].upper()}"
         if request.dry_run:
             return BulkPriceResponse(
@@ -722,7 +727,7 @@ class CostIntelligenceEngine:
                 applied=0,
                 revised=0,
                 skipped_duplicates=duplicates,
-                rejected=len(errors),
+                rejected=rejected,
                 errors=tuple(errors),
             )
         if not prepared:
@@ -733,7 +738,7 @@ class CostIntelligenceEngine:
                 applied=0,
                 revised=0,
                 skipped_duplicates=duplicates,
-                rejected=len(errors),
+                rejected=rejected,
                 errors=tuple(errors),
             )
         part_ids = {observation.part_id for observation, _ in prepared}
@@ -749,7 +754,7 @@ class CostIntelligenceEngine:
         affected, event = self._recalculate(
             before,
             kind=kind,
-            message=f"가격 {len(prepared)}건 반영 (오류 {len(errors)}건, 중복 {duplicates}건)",
+            message=f"가격 {len(prepared)}건 반영 (오류 {rejected}건, 중복 {duplicates}건)",
             part_ids=undo.part_ids,
             undo=undo,
             batch_id=batch_id,
@@ -762,7 +767,7 @@ class CostIntelligenceEngine:
             applied=len(prepared),
             revised=revised,
             skipped_duplicates=duplicates,
-            rejected=len(errors),
+            rejected=rejected,
             errors=tuple(errors),
             affected=affected,
             update=event,

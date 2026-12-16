@@ -137,6 +137,32 @@ def test_spec_value_outside_the_part_schema_is_rejected(client: TestClient):
     assert response.json()["error"] == "validation_error"
 
 
+def test_creating_a_part_without_sort_orders_assigns_distinct_defaults(client: TestClient):
+    response = client.post(
+        "/api/v2/parts",
+        json={
+            "code": "TST-9001",
+            "name": "정렬 기본값 시험 세라믹",
+            "category": "TEST",
+            "spec_definitions": [
+                {
+                    "key": "length_mm",
+                    "label": "길이",
+                    "value_type": "number",
+                    "unit": "mm",
+                    "min_value": 1,
+                    "max_value": 100,
+                },
+                {"key": "grade", "label": "등급", "value_type": "category", "options": ["A", "B"]},
+            ],
+            "default_currency": "KRW",
+            "default_price_unit": "EA",
+        },
+    )
+    assert response.status_code == 201, response.text
+    assert [spec["sort_order"] for spec in response.json()["spec_definitions"]] == [0, 1]
+
+
 # ---------------------------------------------------------------------------
 # price registration, revisions and automatic refresh (AC-04, AC-05)
 # ---------------------------------------------------------------------------

@@ -213,6 +213,33 @@ class PartCreateRequest(_Strict):
     default_currency: CurrencyCode
     default_price_unit: UnitCode
 
+    @model_validator(mode="after")
+    def _assign_omitted_sort_order(self) -> "PartCreateRequest":
+        """Give omitted spec ``sort_order`` values distinct defaults.
+
+        The contract declares ``sort_order`` with default 0, but a part requires
+        unique orders. Callers that omit it for several definitions get the next
+        free order by list position; explicitly supplied orders are kept as sent.
+        """
+        used = {
+            spec.sort_order
+            for spec in self.spec_definitions
+            if "sort_order" in spec.model_fields_set
+        }
+        next_order = 0
+        resolved: list[SpecDefinition] = []
+        for spec in self.spec_definitions:
+            if "sort_order" in spec.model_fields_set:
+                resolved.append(spec)
+                continue
+            while next_order in used:
+                next_order += 1
+            resolved.append(spec.model_copy(update={"sort_order": next_order}))
+            used.add(next_order)
+            next_order += 1
+        self.spec_definitions = tuple(resolved)
+        return self
+
 
 class PriceInputRow(_Strict):
     part_id: str | None = None

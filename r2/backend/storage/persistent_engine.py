@@ -28,9 +28,9 @@ from typing import Any, Callable, Iterable, TypeVar
 import numpy as np
 
 from ..core.contracts.entities import Part, PriceObservation, PricingModel
-from ..core.contracts.enums import ObservationState, UpdateKind
+from ..core.contracts.enums import UpdateKind
 from ..service.engine import CostIntelligenceEngine, UpdateUndo
-from ..service.pricing import TrainedPricer, build_layout, canonical_spec, train_pricer
+from ..service.pricing import TrainedPricer, _training_rows, build_layout, canonical_spec, train_pricer, utcnow
 from .paths import DataMode
 from .records import EngineState, UndoRecord
 from .store import SqliteStore
@@ -45,10 +45,7 @@ def expected_training_fingerprint(part: Part, observations: Iterable[PriceObserv
     """
     usable = sorted(
         obs.observation_id
-        for obs in observations
-        if obs.state is ObservationState.ACTIVE
-        and obs.currency == part.default_currency
-        and obs.price_unit == part.default_price_unit
+        for obs in _training_rows(part, list(observations), utcnow().date())
     )
     return hashlib.sha256("|".join(usable).encode("utf-8")).hexdigest()[:32]
 
@@ -63,13 +60,7 @@ def rehydrate_pricer(
     metrics. ``None`` means the stored model no longer matches the data (or the
     schema) and the part must be retrained.
     """
-    usable = [
-        obs
-        for obs in observations
-        if obs.state is ObservationState.ACTIVE
-        and obs.currency == part.default_currency
-        and obs.price_unit == part.default_price_unit
-    ]
+    usable = _training_rows(part, list(observations), utcnow().date())
     if expected_training_fingerprint(part, observations) != model.training_fingerprint:
         return None
     layout = build_layout(part, usable)
@@ -222,8 +213,14 @@ class PersistentCostIntelligenceEngine(CostIntelligenceEngine):
     def register_price(self, ref: str, request):  # type: ignore[override]
         return self._atomic(lambda: CostIntelligenceEngine.register_price(self, ref, request))
 
-    def bulk_prices(self, request, *, kind: UpdateKind = UpdateKind.PRICE_BULK):  # type: ignore[override]
-        return self._atomic(lambda: CostIntelligenceEngine.bulk_prices(self, request, kind=kind))
+    def bulk_prices(
+        self, request, *, kind: UpdateKind = UpdateKind.PRICE_BULK, extra_rejected: int = 0
+    ):  # type: ignore[override]
+        return self._atomic(
+            lambda: CostIntelligenceEngine.bulk_prices(
+                self, request, kind=kind, extra_rejected=extra_rejected
+            )
+        )
 
     def refresh(self, part_ids: Iterable[str] = (), *, dry_run: bool = False):  # type: ignore[override]
         if dry_run:

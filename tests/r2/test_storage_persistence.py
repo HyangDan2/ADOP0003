@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -247,6 +248,85 @@ def test_restart_reuses_the_stored_weights_instead_of_retraining(data_dir: Path)
     assert after["model_id"] == stored_before["model_id"]
     assert json.loads(stored_after["coefficients"]) == json.loads(stored_before["coefficients"])
     assert after["metrics"]["n_observations"] == stored_before["n_observations"]
+    restarted.state.store.close()
+
+
+def test_restart_after_a_future_effective_price_keeps_the_stored_model(data_dir: Path):
+    """D-01 회귀: 미래 적용일 등록 뒤 재시작 2회가 같은 모델을 그대로 읽는다."""
+    app = _app(data_dir)
+    client = TestClient(app)
+    store: SqliteStore = app.state.store
+    part = _part_with_prices(client, "LED")
+    row = _first_price_row(client, part["part_id"])
+    spec = dict(row["spec_values"])
+    spec["size_mm"] = round(float(spec["size_mm"]) + 0.1, 2)
+    future = (utcnow().date() + timedelta(days=25)).isoformat()
+    created = client.post(
+        f"/api/v2/parts/{part['part_id']}/prices",
+        json={
+            "spec_values": spec,
+            "unit_price": round(float(row["unit_price"]) * 1.10, 2),
+            "effective_from": future,
+        },
+    )
+    assert created.status_code == 201
+    sql = (
+        "SELECT trained_at, training_fingerprint, n_observations, coefficients "
+        "FROM pricing_models WHERE part_id = ?"
+    )
+    after_register = _db_rows(store.db.path, sql, (part["part_id"],))[0]
+    store.close()
+
+    for _ in range(2):
+        restarted = _app(data_dir)
+        stored = _db_rows(restarted.state.store.db.path, sql, (part["part_id"],))[0]
+        assert stored["trained_at"] == after_register["trained_at"]
+        assert stored["training_fingerprint"] == after_register["training_fingerprint"]
+        assert stored["n_observations"] == after_register["n_observations"]
+        assert stored["coefficients"] == after_register["coefficients"]
+        restarted.state.store.close()
+
+
+def test_a_stored_model_retrains_when_the_future_effective_date_arrives(
+    data_dir: Path, monkeypatch
+):
+    """D-01 회귀: 적용일이 도래하면 지문이 달라져 그 날 재학습한다."""
+    from r2.backend.service import pricing
+    from r2.backend.storage import persistent_engine
+
+    app = _app(data_dir)
+    client = TestClient(app)
+    store: SqliteStore = app.state.store
+    part = _part_with_prices(client, "LED")
+    row = _first_price_row(client, part["part_id"])
+    spec = dict(row["spec_values"])
+    spec["size_mm"] = round(float(spec["size_mm"]) + 0.1, 2)
+    effective = utcnow().date() + timedelta(days=25)
+    created = client.post(
+        f"/api/v2/parts/{part['part_id']}/prices",
+        json={
+            "spec_values": spec,
+            "unit_price": round(float(row["unit_price"]) * 1.10, 2),
+            "effective_from": effective.isoformat(),
+        },
+    )
+    assert created.status_code == 201
+    sql = (
+        "SELECT trained_at, training_fingerprint, n_observations "
+        "FROM pricing_models WHERE part_id = ?"
+    )
+    before = _db_rows(store.db.path, sql, (part["part_id"],))[0]
+    store.close()
+
+    arrived = datetime(effective.year, effective.month, effective.day, 9, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(pricing, "utcnow", lambda: arrived)
+    monkeypatch.setattr(persistent_engine, "utcnow", lambda: arrived)
+
+    restarted = _app(data_dir)
+    after = _db_rows(restarted.state.store.db.path, sql, (part["part_id"],))[0]
+    assert after["trained_at"] != before["trained_at"]
+    assert after["training_fingerprint"] != before["training_fingerprint"]
+    assert after["n_observations"] == before["n_observations"] + 1
     restarted.state.store.close()
 
 
